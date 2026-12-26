@@ -26,6 +26,6 @@
   ],
   "source": "https://antigravity.google/docs/cli/headless/",
   "checked": "2026-12-27",
-  "status": "tested-fake",
-  "notes": "Verified print mode with local agy 1.5.31 help. Install and sign in through Google’s CLI."
+  "status": "tested-live",
+  "notes": "Local agy 1.5.31 created hello.txt in an isolated Git worktree. Sign in through Google’s CLI."
 }

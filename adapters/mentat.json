@@ -1,0 +1,30 @@
+{
+  "id": "mentat",
+  "name": "Mentat (Invariant)",
+  "aliases": [
+    "invariant-mentat"
+  ],
+  "kind": "cli",
+  "detect": "mentat",
+  "version": [
+    "mentat",
+    "--version"
+  ],
+  "installUrl": "https://github.com/invariant-hq/mentat/blob/main/doc/manual/installation.md",
+  "install": [],
+  "auth": "own-login",
+  "template": "mentat run --permission-unattended deny -- {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://github.com/invariant-hq/mentat/blob/main/doc/manual/headless.md",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Invariant’s OCaml coding agent. Reviews that require a person are denied. Windows requires WSL2 and a compatible bridge. Check the executable identity before use."
+}

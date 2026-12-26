@@ -1,0 +1,22 @@
+{
+  "id": "mentat-legacy",
+  "name": "Mentat (AbanteAI)",
+  "aliases": [
+    "abante-mentat"
+  ],
+  "kind": "cli",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://pypi.org/project/mentat/",
+  "install": [],
+  "auth": "own-login",
+  "template": "",
+  "stream": "plain",
+  "extract": "none",
+  "cancel": "none",
+  "capabilities": [],
+  "source": "https://github.com/AbanteAI/archive-old-cli-mentat",
+  "checked": "2026-12-27",
+  "status": "unsupported",
+  "notes": "The vendor archived this separate CLI in 2025. No maintained headless interface verified. Use a custom command only if a maintained fork documents one."
+}

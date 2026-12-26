@@ -1,0 +1,35 @@
+{
+  "id": "qoder",
+  "name": "Qoder CLI",
+  "aliases": [
+    "qodercli"
+  ],
+  "kind": "cli",
+  "detect": "qoder",
+  "version": [
+    "qoder",
+    "--version"
+  ],
+  "installUrl": "https://docs.qoder.com/cli/installation",
+  "install": [
+    "npm",
+    "install",
+    "-g",
+    "@qoder-ai/qodercli"
+  ],
+  "auth": "own-login",
+  "template": "qoder -p {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://docs.qoder.com/cli/run-in-scripts",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Unapproved operations are denied in plain headless mode. The npm package remains available for compatibility."
+}

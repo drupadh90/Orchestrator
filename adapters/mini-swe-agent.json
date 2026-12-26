@@ -1,0 +1,24 @@
+{
+  "id": "mini-swe-agent",
+  "name": "mini-SWE-agent",
+  "aliases": [
+    "mini",
+    "mini-swe",
+    "minisweagent"
+  ],
+  "kind": "cli",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://mini-swe-agent.com/latest/",
+  "install": [],
+  "auth": "own-login",
+  "template": "",
+  "stream": "plain",
+  "extract": "none",
+  "cancel": "none",
+  "capabilities": [],
+  "source": "https://mini-swe-agent.com/latest/usage/mini/",
+  "checked": "2026-12-27",
+  "status": "unsupported",
+  "notes": "The mini task flag starts an interactive run. The documented unattended switch skips command confirmations. Use a custom wrapper with an independent sandbox and approval policy."
+}

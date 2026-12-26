@@ -1,0 +1,22 @@
+{
+  "id": "sweep",
+  "name": "Sweep",
+  "aliases": [
+    "sweep-ai"
+  ],
+  "kind": "cli",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://sweep.dev/",
+  "install": [],
+  "auth": "own-login",
+  "template": "",
+  "stream": "plain",
+  "extract": "none",
+  "cancel": "none",
+  "capabilities": [],
+  "source": "https://github.com/sweepai/sweep/blob/main/docs/pages/cli.mdx",
+  "checked": "2026-12-27",
+  "status": "unsupported",
+  "notes": "Sweep run requires a GitHub issue URL and can initiate remote changes. The IDE product does not document local one-shot worktree tasks. Use an authorized custom route if available."
+}

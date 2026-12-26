@@ -1,0 +1,22 @@
+{
+  "id": "swe-agent",
+  "name": "SWE-agent",
+  "aliases": [
+    "sweagent"
+  ],
+  "kind": "cli",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://swe-agent.com/latest/installation/source/",
+  "install": [],
+  "auth": "own-login",
+  "template": "",
+  "stream": "plain",
+  "extract": "none",
+  "cancel": "none",
+  "capabilities": [],
+  "source": "https://swe-agent.com/latest/usage/cl_tutorial/",
+  "checked": "2026-12-27",
+  "status": "unsupported",
+  "notes": "The Docker runner accepts problem statements, requires a model and writes trajectories and separate patches. No generic safe worktree handoff here. Use a reviewed local wrapper with isolated output."
+}

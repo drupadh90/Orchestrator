@@ -1,0 +1,35 @@
+{
+  "id": "vibe",
+  "name": "Mistral Vibe",
+  "aliases": [
+    "mistral-vibe",
+    "vibe-acp"
+  ],
+  "kind": "acp",
+  "detect": "vibe-acp",
+  "version": [],
+  "installUrl": "https://docs.mistral.ai/vibe/code/cli/",
+  "install": [
+    "uv",
+    "tool",
+    "install",
+    "--python",
+    "3.14",
+    "mistral-vibe"
+  ],
+  "auth": "own-login",
+  "template": "vibe-acp",
+  "stream": "jsonl",
+  "extract": "protocol",
+  "cancel": "protocol",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://docs.mistral.ai/vibe/code/use-vibe-in-other-ides",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Sign in with the Vibe CLI. Its separate ACP executable must be on PATH. The uv installer can download Python 3.14 for this tool."
+}
