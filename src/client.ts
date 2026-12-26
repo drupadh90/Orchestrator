@@ -1,0 +1,164 @@
+import { invoke } from '@tauri-apps/api/core'
+
+export const providers = {
+  openai: 'OpenAI', anthropic: 'Anthropic', xai: 'xAI / Grok',
+  gemini: 'Gemini', openrouter: 'OpenRouter', ollama: 'Ollama'
+}
+export type Provider = keyof typeof providers
+
+export type Agent = {
+  id: string
+  name: string
+  path: string | null
+  version: string | null
+  url: string
+  template: string
+  type: 'cli' | 'custom' | 'api'
+  provider?: Provider
+  model?: string
+  connected: boolean
+  env: Record<string, string>
+  status: string
+  error: string | null
+}
+
+export type Run = {
+  id: string
+  taskId: string
+  task: string
+  agent: string
+  project: string
+  cwd: string
+  branch: string
+  started: number | null
+  finished: number | null
+  status: 'queued' | 'running' | 'succeeded' | 'stopped' | 'failed'
+  error: string
+  test: boolean
+}
+
+export function active(run: Run) {
+  return run.status === 'queued' || run.status === 'running'
+}
+
+export function elapsed(seconds: number) {
+  const s = Math.max(0, Math.floor(seconds))
+  return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].slice(s >= 3600 ? 0 : 1)
+    .map(n => String(n).padStart(2, '0')).join(':')
+}
+
+export type Settings = {
+  project?: string
+  concurrency: number
+  perAgent: number
+  theme: 'dark' | 'light'
+  dataDir: string
+  conductor: string
+}
+
+export type Project = {
+  path: string
+  name: string
+  git: boolean
+  branch: string
+  dirty: boolean
+  commits: string[]
+  error: string
+}
+
+export type ChatMessage = {
+  role: 'user' | 'assistant'
+  text: string
+  runs: string[]
+}
+
+export type ChatReply = {
+  kind: 'propose'
+  agent: string
+  task: string
+  text: string
+} | {
+  kind: 'pick' | 'confirm' | 'summary' | 'runs'
+  text: string
+  runs?: Run[]
+  agents?: string[]
+}
+
+export function address(prompt: string, id: string) {
+  return '@' + id + ' ' + prompt.replace(/^\s*@[\w-]+(?:\s+|$)/, '')
+}
+
+export function combinePaths(existing: string[], added: string[]) {
+  const paths = new Map<string, string>()
+  for (const path of [...existing, ...added]) {
+    const key = path.toLowerCase().replaceAll('/', '\\')
+    if (!paths.has(key)) paths.set(key, path)
+  }
+  return [...paths.values()]
+}
+
+export type Workspace = {
+  agents: Agent[]
+  settings: Settings
+  projects: Project[]
+  messages: ChatMessage[]
+  runs: Run[]
+  reports: Report[]
+}
+
+export type Report = {
+  id: string
+  taskId: string
+  task: string
+  agent: string
+  project: string
+  status: Run['status']
+  duration: number
+  summary: string
+  tests: string
+  files: string[]
+  stat: string
+  disposition: 'open' | 'merged' | 'discarded' | 'archived' | 'pushed'
+  finished: number
+  test: boolean
+}
+
+export type ReviewData = {
+  diff: string
+  token: string
+  canMerge: boolean
+  canKeep: boolean
+  canDiscard: boolean
+  canPush: boolean
+}
+
+export type HistoryData = { runs: Run[], reports: Report[], more: boolean }
+
+export type Stats = {
+  app: number
+  runs: Record<string, number>
+}
+
+export function call<T>(method: string, params: Record<string, unknown> = {}) {
+  return invoke<T>('rpc', { method, params })
+}
+
+export function message(error: unknown): string {
+  if (error instanceof Error) return error.message
+  if (error && typeof error === 'object' && 'message' in error) return String(error.message)
+  return String(error)
+}
+
+export function agentStatus(agent: Pick<Agent, 'path' | 'error' | 'status'> & Partial<Pick<Agent, 'connected' | 'type'>>) {
+  if (agent.connected) return { label: 'Connected', tone: 'positive' }
+  if (agent.error || agent.status === 'error') return { label: 'Check failed', tone: 'warning' }
+  if (agent.type === 'api') return { label: 'Untested', tone: '' }
+  if (agent.path) return { label: 'Detected', tone: '' }
+  return { label: 'Not installed', tone: '' }
+}
+
+// Only editable fields cross IPC. Saving a stale draft must not roll back other changes.
+export function preferenceChanges(settings: Settings, draft: Settings) {
+  const fields = ['theme', 'concurrency', 'perAgent', 'conductor'] as const
+  return Object.fromEntries(fields.filter(key => settings[key] !== draft[key]).map(key => [key, draft[key]]))
+}

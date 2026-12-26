@@ -1,0 +1,28 @@
+name: Feature request
+description: Propose a workflow improvement or an agent integration.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What task are you trying to complete?
+      description: Describe the situation and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: How should the app behave?
+      description: Include an example command and any steps that should require user approval.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Agent integration details
+      description: For a new agent, link its official CLI or API documentation and include the relevant version and noninteractive help flags. Omit credentials.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Existing workarounds
+      description: Explain what you tried, including custom command templates if relevant.
