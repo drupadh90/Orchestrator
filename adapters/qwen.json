@@ -1,0 +1,36 @@
+{
+  "id": "qwen",
+  "name": "Qwen Code",
+  "aliases": [
+    "qwen-code",
+    "qwencode"
+  ],
+  "kind": "cli",
+  "detect": "qwen",
+  "version": [
+    "qwen",
+    "--version"
+  ],
+  "installUrl": "https://qwenlm.github.io/qwen-code-docs/en/blog/quickstart/getting-started/",
+  "install": [
+    "npm",
+    "i",
+    "@qwen-code/qwen-code@latest",
+    "-g"
+  ],
+  "auth": "own-login",
+  "template": "qwen -p {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://qwenlm.github.io/qwen-code-docs/en/users/features/headless/",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Headless text mode. Configure credentials in Qwen Code and review its permissions before use."
+}

@@ -1,0 +1,34 @@
+{
+  "id": "continue",
+  "name": "Continue CLI",
+  "aliases": [
+    "cn",
+    "continue-cli"
+  ],
+  "kind": "cli",
+  "detect": "cn",
+  "version": [
+    "cn",
+    "--version"
+  ],
+  "installUrl": "https://docs.continue.dev/cli/quickstart",
+  "install": [
+    "npm",
+    "install",
+    "-g",
+    "@continuedev/cli@latest"
+  ],
+  "auth": "own-login",
+  "template": "cn -p {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "reports"
+  ],
+  "source": "https://docs.continue.dev/cli/headless-mode",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Read-only by default. Headless mode excludes tools that would ask permission. Review existing Continue policies."
+}

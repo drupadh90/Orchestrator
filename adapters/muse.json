@@ -1,0 +1,31 @@
+{
+  "id": "muse",
+  "name": "Muse Code",
+  "aliases": [
+    "muse-code",
+    "meta-muse"
+  ],
+  "kind": "cli",
+  "detect": "muse",
+  "version": [
+    "muse",
+    "--version"
+  ],
+  "installUrl": "https://dev.meta.ai/docs/muse-code",
+  "install": [],
+  "auth": "own-login",
+  "template": "muse exec {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://dev.meta.ai/docs/muse-code",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Meta’s terminal agent. Complete interactive sign-in and check workspace trust before scripting. The Windows sandbox can require setup."
+}

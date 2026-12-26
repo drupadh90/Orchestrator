@@ -1,0 +1,34 @@
+{
+  "id": "pi",
+  "name": "Pi",
+  "aliases": [
+    "pi-coding-agent"
+  ],
+  "kind": "cli",
+  "detect": "pi",
+  "version": [
+    "pi",
+    "--version"
+  ],
+  "installUrl": "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/README.md",
+  "install": [
+    "npm",
+    "install",
+    "-g",
+    "--ignore-scripts",
+    "@earendil-works/pi-coding-agent"
+  ],
+  "auth": "own-login",
+  "template": "pi --no-extensions --no-mcp --tools read,grep,find,ls --print {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "reports"
+  ],
+  "source": "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/cli.md",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Read-only review. This profile selects inspection tools and disables extension and MCP tools. Requires a configured Pi provider."
+}

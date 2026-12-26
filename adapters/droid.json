@@ -1,0 +1,29 @@
+{
+  "id": "droid",
+  "name": "Factory Droid",
+  "aliases": [
+    "factory",
+    "factory-droid"
+  ],
+  "kind": "cli",
+  "detect": "droid",
+  "version": [
+    "droid",
+    "--version"
+  ],
+  "installUrl": "https://docs.factory.com/droid-cli/quickstart",
+  "install": [],
+  "auth": "own-login",
+  "template": "droid exec {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "reports"
+  ],
+  "source": "https://docs.factory.com/droid-exec/overview",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Read-only analysis with Droid Exec defaults. Changes and shell commands require separate opt-in."
+}

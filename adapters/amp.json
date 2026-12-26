@@ -1,0 +1,35 @@
+{
+  "id": "amp",
+  "name": "Amp",
+  "aliases": [
+    "ampcode"
+  ],
+  "kind": "cli",
+  "detect": "amp",
+  "version": [
+    "amp",
+    "--version"
+  ],
+  "installUrl": "https://ampcode.com/docs/cli",
+  "install": [
+    "npm",
+    "install",
+    "-g",
+    "@ampcode/cli"
+  ],
+  "auth": "own-login",
+  "template": "amp -x {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://ampcode.com/docs/cli/execute-mode",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Execute mode exits with an error if a tool needs approval. The CLI guide recommends WSL on Windows. A WSL-only install is not a native Windows executable."
+}
