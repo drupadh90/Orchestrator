@@ -1,0 +1,30 @@
+{
+  "id": "amazon-q",
+  "name": "Amazon Q Developer CLI",
+  "aliases": [
+    "q",
+    "amazonq",
+    "aws-q",
+    "amazon-q-developer"
+  ],
+  "kind": "cli",
+  "detect": "q",
+  "version": [],
+  "installUrl": "https://docs.aws.amazon.com/amazonq/latest/qdeveloper-ug/command-line.html",
+  "install": [],
+  "auth": "own-login",
+  "template": "q chat --no-interactive {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://github.com/aws/amazon-q-developer-cli/blob/main/crates/chat-cli/src/cli/chat/mod.rs",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Legacy q executable only. Verify the detected path belongs to AWS. Amazon directs new installations to Kiro CLI. A tool requiring approval can fail in this mode."
+}

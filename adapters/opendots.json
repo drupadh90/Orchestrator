@@ -1,0 +1,23 @@
+{
+  "id": "opendots",
+  "name": "Open Dots (CopilotKit)",
+  "aliases": [
+    "open-dots",
+    "openbot"
+  ],
+  "kind": "http",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://github.com/CopilotKit/OpenBot",
+  "install": [],
+  "auth": "own-login",
+  "template": "",
+  "stream": "plain",
+  "extract": "none",
+  "cancel": "none",
+  "capabilities": [],
+  "source": "https://github.com/CopilotKit/OpenDots",
+  "checked": "2026-12-27",
+  "status": "unsupported",
+  "notes": "Archived workspace now distributed as an OpenBot skin. It consumes MCP tools and AG-UI agents. No documented standalone headless task interface for the skin was found. Connect the underlying agent directly."
+}

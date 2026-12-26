@@ -1,0 +1,31 @@
+{
+  "id": "cody",
+  "name": "Sourcegraph Cody",
+  "aliases": [
+    "sourcegraph",
+    "sourcegraph-cody"
+  ],
+  "kind": "cli",
+  "detect": "cody",
+  "version": [],
+  "installUrl": "https://sourcegraph.com/docs/cody/clients/install-cli",
+  "install": [
+    "npm",
+    "install",
+    "-g",
+    "@sourcegraph/cody"
+  ],
+  "auth": "own-login",
+  "template": "cody chat -m {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "reports"
+  ],
+  "source": "https://sourcegraph.com/docs/cody/clients/install-cli",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Chat-only. Requires an account with Cody access. Sourcegraph has announced end of life for January 31, 2027."
+}

@@ -1,0 +1,24 @@
+{
+  "id": "openmouse",
+  "name": "Open Mouse bot",
+  "aliases": [
+    "open-mouse",
+    "open-mouse-bot",
+    "openmousebot"
+  ],
+  "kind": "cli",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://github.com/OpenMouse-Project/openmouse",
+  "install": [],
+  "auth": "none",
+  "template": "",
+  "stream": "plain",
+  "extract": "none",
+  "cancel": "none",
+  "capabilities": [],
+  "source": "https://github.com/search?q=openmousebot&type=repositories",
+  "checked": "2026-12-27",
+  "status": "unsupported",
+  "notes": "No supported interface verified. The named bot could not be identified. OpenMouse-Project/openmouse configures gaming mice. Use a custom command or API only if the intended bot publishes one."
+}

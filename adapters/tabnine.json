@@ -1,0 +1,30 @@
+{
+  "id": "tabnine",
+  "name": "Tabnine CLI",
+  "aliases": [
+    "tabnine-cli"
+  ],
+  "kind": "cli",
+  "detect": "tabnine",
+  "version": [
+    "tabnine",
+    "--version"
+  ],
+  "installUrl": "https://docs.tabnine.com/main/getting-started/tabnine-cli/getting-started/installation",
+  "install": [],
+  "auth": "own-login",
+  "template": "tabnine -p {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://docs.tabnine.com/main/getting-started/tabnine-cli/troubleshooting/faq",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Use the installer for your organization and authenticate in Tabnine. Prompt mode runs with the configured permissions."
+}

@@ -1,0 +1,34 @@
+{
+  "id": "kiro",
+  "name": "Kiro CLI",
+  "aliases": [
+    "kiro-cli"
+  ],
+  "kind": "cli",
+  "detect": "kiro-cli",
+  "version": [
+    "kiro-cli",
+    "--version"
+  ],
+  "installUrl": "https://kiro.dev/docs/getting-started/installation/",
+  "install": [],
+  "auth": "own-login",
+  "template": "kiro-cli chat --no-interactive {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://kiro.dev/docs/cli/headless/",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Successor to Amazon Q CLI. Uses configured Kiro credentials. No tool trust overrides. Kiro can interpret a leading @ as a saved prompt.",
+  "login": [
+    "kiro-cli",
+    "whoami"
+  ]
+}
