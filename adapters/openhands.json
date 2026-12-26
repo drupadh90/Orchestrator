@@ -1,0 +1,31 @@
+{
+  "id": "openhands",
+  "name": "OpenHands CLI",
+  "aliases": [
+    "openhands-cli",
+    "open-hands"
+  ],
+  "kind": "acp",
+  "detect": "openhands",
+  "version": [
+    "openhands",
+    "--version"
+  ],
+  "installUrl": "https://github.com/OpenHands/OpenHands-CLI",
+  "install": [],
+  "auth": "own-login",
+  "template": "openhands acp",
+  "stream": "jsonl",
+  "extract": "protocol",
+  "cancel": "protocol",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://github.com/OpenHands/docs/blob/main/openhands/usage/cli/ide/overview.mdx",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Legacy CLI. Selects ACP’s ask-first policy over unattended headless mode. Upstream requires WSL on Windows. A WSL-only installation needs a trusted native bridge."
+}

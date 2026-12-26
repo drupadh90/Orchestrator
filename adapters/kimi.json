@@ -1,0 +1,36 @@
+{
+  "id": "kimi",
+  "name": "Kimi Code CLI",
+  "aliases": [
+    "kimi-code",
+    "kimi-cli"
+  ],
+  "kind": "acp",
+  "detect": "kimi",
+  "version": [
+    "kimi",
+    "--version"
+  ],
+  "installUrl": "https://moonshotai.github.io/kimi-code/en/guides/getting-started.html",
+  "install": [
+    "npm",
+    "install",
+    "-g",
+    "@moonshot-ai/kimi-code"
+  ],
+  "auth": "own-login",
+  "template": "kimi acp",
+  "stream": "jsonl",
+  "extract": "protocol",
+  "cancel": "protocol",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://github.com/MoonshotAI/kimi-code",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Use Moonshot’s current CLI with Git for Windows. Sign in first. The legacy Python CLI is archived. ACP avoids the legacy print mode’s implicit approval."
+}

@@ -1,0 +1,34 @@
+{
+  "id": "crush",
+  "name": "Crush",
+  "aliases": [
+    "charm-crush"
+  ],
+  "kind": "acp",
+  "detect": "crush",
+  "version": [
+    "crush",
+    "--version"
+  ],
+  "installUrl": "https://github.com/charmbracelet/crush#installation",
+  "install": [
+    "winget",
+    "install",
+    "charmbracelet.crush"
+  ],
+  "auth": "own-login",
+  "template": "crush acp",
+  "stream": "jsonl",
+  "extract": "protocol",
+  "cancel": "protocol",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://github.com/charmbracelet/crush",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Use a version with ACP support. This profile avoids the automatic session approval in Crush’s run command."
+}
