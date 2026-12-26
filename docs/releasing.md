@@ -4,7 +4,7 @@ The [release workflow](../.github/workflows/release.yml) runs when a tag matchin
 
 ## Before tagging
 
-1. Update the version in `package.json` and `src-tauri/Cargo.toml`. Refresh both lockfiles and document the changes in `CHANGELOG.md`. For version `0.1.1`, the release tag must be exactly `v0.1.1`.
+1. Update the version in `package.json` and `src-tauri/Cargo.toml`. Refresh both lockfiles and document the changes in `CHANGELOG.md`. For version `0.2.0`, the release tag must be exactly `v0.2.0`. Review the [release notes template](release-notes.md) and confirm the link targets still match the intended repository.
 2. Use Windows x64 with Git, WebView2, the MSVC build tools and Windows SDK, stable Rust for `x86_64-pc-windows-msvc`, Node 24 and an activated Python 3.12 environment.
 3. From the repository root, run the following commands. Packaging stages the Python sidecar and assets required by the native test build.
 
@@ -15,7 +15,8 @@ python -m pytest -q
 npm test
 npm run package
 cargo test --locked --manifest-path src-tauri/Cargo.toml
-$portable = Get-Item release/*-portable.exe
+python scripts/checksums.py --check
+$portable = Get-Item -LiteralPath release/Orchestrator-Portable.exe
 python scripts/smoke.py $portable.FullName --idle
 ```
 
@@ -23,7 +24,7 @@ Close other running instances before the smoke check. It launches the portable e
 
 ## Optional signed updates
 
-By default the workflow attaches the NSIS installer and single-file portable executable. With no signing secrets configured, in-app updates are unavailable.
+By default the workflow attaches `Orchestrator-Setup.exe`, `Orchestrator-Portable.exe` and `SHA256SUMS.txt`. Keep these filenames stable for the README and [installer script](../install.ps1). Each release regenerates checksums for the actual uploaded builds. Local builds can have different hashes. With no signing secrets configured, in-app updates are unavailable.
 
 To enable updates, generate a password-protected signing key with the [Tauri signer](https://v2.tauri.app/plugin/updater/). Run the command below on a trusted workstation, choosing a private path outside the repository. Keep an encrypted backup. Losing the signing key requires existing users to install a new trusted build manually.
 
@@ -49,10 +50,12 @@ The repository's release assets must be publicly readable for the updater. Verif
 Review the commit and confirm that `origin` points to the intended public repository. Push the tag only when ready to publish.
 
 ```powershell
-git tag -a v0.1.1 -m "Release v0.1.1"
-git push origin v0.1.1
+git status --short --branch
+git remote get-url origin
+git tag -a v0.2.0 -m "Orchestrator v0.2.0"
+git push --atomic origin main refs/tags/v0.2.0
 ```
 
 The Windows build job has read-only repository permissions. It checks out the tag, verifies versions, installs dependencies, runs tests and launches the packaged app. It checks for the [WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution) and installs Microsoft's verified bootstrapper on the runner only if necessary.
 
-The separate publish job downloads the tested assets and uses [GitHub CLI](https://cli.github.com/manual/gh_release_create) with `--verify-tag`. A tag with a hyphenated suffix creates a prerelease. Check the **Actions** logs and the **Releases** page for both executables, plus the installer signature and feed when signing is enabled. The workflow does not overwrite existing releases.
+The separate publish job downloads the tested assets and uses [GitHub CLI](https://cli.github.com/manual/gh_release_create) with `--verify-tag` and `--notes-file`. A tag with a hyphenated suffix creates a prerelease. Check the **Actions** logs and the **Releases** page for both executables and their checksums, plus the installer signature and feed when signing is enabled. The workflow does not overwrite existing releases.

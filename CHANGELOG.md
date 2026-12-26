@@ -2,6 +2,11 @@
 
 This project follows semantic versioning. Changes are grouped by release.
 
+## 0.2.0 (unreleased)
+
+- Stable setup and portable filenames, SHA256 checksums and a PowerShell installer that verifies the download before opening setup.
+- A release notes template, direct download links and an agent support matrix.
+
 ## 0.1.1
 
 The first published Windows packages use the Orchestrator name. The 0.1.0

@@ -1,17 +1,35 @@
 <p align="center"><img src="src/mark.svg" width="68" alt=""></p>
 <h1 align="center">Orchestrator</h1>
 <p align="center"><strong>One control room for all your AI coding agents.</strong></p>
-<p align="center"><a href="https://github.com/drupadh90/Orchestrator/releases/latest"><img src="docs/download.svg" alt="Download .exe from GitHub Releases" width="224"></a></p>
+<p align="center"><a href="https://github.com/drupadh90/Orchestrator/releases/latest/download/Orchestrator-Setup.exe"><img src="docs/download.svg" alt="Download the Windows installer" width="224"></a></p>
+<p align="center">Windows 10/11 x64 · Git · At least one coding-agent CLI or API key</p>
+<p align="center"><a href="https://github.com/drupadh90/Orchestrator/releases/latest/download/Orchestrator-Portable.exe">Download portable .exe</a> · <a href="https://github.com/drupadh90/Orchestrator/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a></p>
+
+**Install with PowerShell** · Review [install.ps1](install.ps1) before running this command. It checks the latest installer against the published SHA256 before opening setup.
+
+```powershell
+irm https://raw.githubusercontent.com/drupadh90/Orchestrator/main/install.ps1 | iex
+```
 
 Ask your coding agents to solve the same problem. Open the reports side by side, check the changes and decide what to keep. Orchestrator brings CLI tools and text models into one local Windows workspace.
 
 **Windows x64 · MIT · Local-first · No Orchestrator account, cloud backend or telemetry**
 
-<!-- Screenshot slot. Use a disposable Git repository with a public sample file and two tested agents. Send @all add input validation and run the tests. Once both runs finish, open Reports, check both rows and click Compare. Maximise the window, remove private paths from view and use Snipping Tool in Window mode. Save the PNG as docs/compare.png and replace this comment with ![Two agent diffs in the Reports comparison view](docs/compare.png). -->
+## Demo
+
+**TODO for the maintainer · Comparison screenshot**
+
+1. Create a disposable Git repository with a committed sample function and test. Connect two coding CLIs that can edit files. Use a workspace with no private projects or credentials visible.
+2. Send `@all add input validation and run the tests`. After both runs finish, open **Reports**, select both reports and choose **Compare**.
+3. Maximise the window and check that both diffs are visible and no private paths or prompts appear. Capture the window with Snipping Tool. Save the PNG as `docs/compare.png` and replace these steps with `![Two agent diffs side by side](docs/compare.png)`.
+
+**TODO for the maintainer · Demo GIF** — Record that same task from submission through comparison. Trim idle time, save as `docs/demo.gif` and replace this line with `![Submit a task and compare two runs](docs/demo.gif)`.
 
 ## Download
 
-On [GitHub Releases](https://github.com/drupadh90/Orchestrator/releases/latest), choose **Orchestrator-0.1.1-setup.exe** for a per-user installation or **Orchestrator-0.1.1-portable.exe** to run without installation. Releases appear after a maintainer publishes a version tag. Both include the Python worker. Windows supplies WebView2. Install [Git for Windows](https://git-scm.com/downloads/win) and your preferred CLI separately. The portable launcher extracts its payload temporarily. Your workspace persists in local app data.
+Choose **Orchestrator-Setup.exe** for a per-user installation or **Orchestrator-Portable.exe** to run without installation. Both include the Python worker and use Windows WebView2. Install [Git for Windows](https://git-scm.com/downloads/win) and your preferred CLI separately. The portable launcher extracts its payload temporarily. Your workspace persists in local app data.
+
+For manual verification, run `Get-FileHash .\Orchestrator-Setup.exe -Algorithm SHA256` in your download folder, substituting the portable filename if needed. Match the entire hash against the corresponding line in **SHA256SUMS.txt** from the [same release](https://github.com/drupadh90/Orchestrator/releases/latest). Stop if the hashes differ. Older releases may only have versioned assets. The direct links and script require a release with the stable filenames above.
 
 **Unsigned builds** may trigger Microsoft Defender SmartScreen. Verify the source and checksum first. If you trust the file and see **Windows protected your PC**, select **More info**, check the filename, then choose **Run anyway**. If Windows policy blocks it, contact your administrator. [Microsoft's guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app)
 
@@ -38,20 +56,9 @@ The built-in router and local digest need no API key. **Settings → Smart Mode*
 
 ## Agent support
 
-“Tested” below means a real local connection prompt returned exactly `OK`. The [CLI references](docs/agents.md) document templates and their sources. Edit a command under **Settings → Agent commands**.
+See the [agent support matrix](docs/agents.md) for official interfaces, authentication, install links and verification status. A simulated test checks the adapter against a fixture. A live test exercises an actual installed tool. Check the entry for your agent before relying on a workflow.
 
-| Agent | Handle | v0.1.1 verification |
-| --- | --- | --- |
-| Codex CLI | `@codex` | Tested, 0.178.0, including portable release |
-| Antigravity CLI | `@agy` | Tested, 1.5.31, development build |
-| Claude Code | `@claude` | Untested on this machine |
-| Gemini CLI | `@gemini` | Untested on this machine |
-| OpenCode | `@opencode` | Untested on this machine |
-| Aider | `@aider` | Untested on this machine |
-| Grok Build | `@grok` | Untested on this machine |
-| Other executable | Your chosen name | Via custom command, tested with local scripts |
-
-**API models** support OpenAI, Anthropic, xAI, Gemini, OpenRouter and Ollama. These adapters were tested with simulated HTTP responses. They provide text responses without local file tools. Use a coding CLI to edit files. For more, see [provider contracts](docs/providers.md) and the [usage guide](docs/usage.md).
+Edit a CLI command under **Settings → Agent commands** or connect a custom executable. **Chat-only API models** return text and cannot edit local files. Use a file-capable coding agent for changes. See the [provider contracts](docs/providers.md) and [usage guide](docs/usage.md).
 
 ## Review and safety
 
@@ -82,7 +89,8 @@ python -m pytest -q
 npm.cmd test
 npm.cmd run package
 cargo test --locked --manifest-path src-tauri/Cargo.toml
-python scripts/smoke.py release/Orchestrator-0.1.1-portable.exe --idle
+python scripts/checksums.py --check
+python scripts/smoke.py release/Orchestrator-Portable.exe --idle
 ```
 
 The build puts both executables in `release\`. The Tauri shell embeds the Preact UI and supervises the frozen Python 3.12 worker over [stdio JSON-RPC](docs/ipc.md). Development uses bundled Vite assets without a local server. Restart after edits. The runtime display name comes from `productName` in `src-tauri/tauri.conf.json`. See [testing](docs/testing.md), [release instructions](docs/releasing.md) and [measured results](docs/verification.md).
