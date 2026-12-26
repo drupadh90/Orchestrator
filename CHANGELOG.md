@@ -2,6 +2,16 @@
 
 This project follows semantic versioning. Changes are grouped by release.
 
+## 0.1.1
+
+The first published Windows packages use the Orchestrator name. The 0.1.0
+workflow stopped during the Windows process test before publication.
+
+### Fixed
+
+- The process test starts an isolated Python helper on headless Windows
+  runners and waits for the exact child process to exit after Stop.
+
 ## 0.1.0
 
 Initial Windows release.

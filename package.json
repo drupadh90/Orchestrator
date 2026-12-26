@@ -1,6 +1,6 @@
 {
   "name": "orchestrator",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "One control room for all your AI coding agents.",
   "scripts": {
     "dev": "python scripts/freeze.py && tauri dev --no-watch",

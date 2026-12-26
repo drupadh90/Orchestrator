@@ -479,14 +479,21 @@ mod tests {
             System::Threading::{WaitForSingleObject, PROCESS_SYNCHRONIZE},
         };
 
+        // Use the existing Python build prerequisite. A PowerShell console host
+        // may wait for terminal initialization on a headless Windows runner.
         let (id, cwd, events) = fake(
             "stop",
-            "@powershell.exe -NoProfile -Command \"Write-Output ('CHILD:' + $PID + ':'); Start-Sleep 30\"\r\n",
+            "@python.exe -I -S -u -c \"import os,time; print('CHILD:',os.getpid(),':',sep=''); time.sleep(60)\"\r\n",
         );
         let mut output = String::new();
+        let deadline = Instant::now() + Duration::from_secs(30);
         let child = loop {
-            let event = events.recv_timeout(Duration::from_secs(10)).unwrap();
-            output.push_str(event["text"].as_str().unwrap());
+            let event = events
+                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+                .unwrap_or_else(|e| panic!("Waiting for child PID: {e}, output: {output:?}"));
+            output.push_str(event["text"].as_str().unwrap_or_else(|| {
+                panic!("Child exited before announcing PID: {event}, output: {output:?}")
+            }));
             if let Some((_, rest)) = output.split_once("CHILD:") {
                 if let Some((pid, _)) = rest.split_once(':') {
                     break pid.parse::<u32>().unwrap();

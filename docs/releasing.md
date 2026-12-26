@@ -4,7 +4,7 @@ The [release workflow](../.github/workflows/release.yml) runs when a tag matchin
 
 ## Before tagging
 
-1. Update the version in `package.json` and `src-tauri/Cargo.toml`. Refresh both lockfiles and document the changes in `CHANGELOG.md`. For version `0.1.0`, the release tag must be exactly `v0.1.0`.
+1. Update the version in `package.json` and `src-tauri/Cargo.toml`. Refresh both lockfiles and document the changes in `CHANGELOG.md`. For version `0.1.1`, the release tag must be exactly `v0.1.1`.
 2. Use Windows x64 with Git, WebView2, the MSVC build tools and Windows SDK, stable Rust for `x86_64-pc-windows-msvc`, Node 24 and an activated Python 3.12 environment.
 3. From the repository root, run the following commands. Packaging stages the Python sidecar and assets required by the native test build.
 
@@ -49,8 +49,8 @@ The repository's release assets must be publicly readable for the updater. Verif
 Review the commit and confirm that `origin` points to the intended public repository. Push the tag only when ready to publish.
 
 ```powershell
-git tag -a v0.1.0 -m "Release v0.1.0"
-git push origin v0.1.0
+git tag -a v0.1.1 -m "Release v0.1.1"
+git push origin v0.1.1
 ```
 
 The Windows build job has read-only repository permissions. It checks out the tag, verifies versions, installs dependencies, runs tests and launches the packaged app. It checks for the [WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution) and installs Microsoft's verified bootstrapper on the runner only if necessary.

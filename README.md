@@ -11,7 +11,7 @@ Ask your coding agents to solve the same problem. Open the reports side by side,
 
 ## Download
 
-On [GitHub Releases](https://github.com/drupadh90/Orchestrator/releases/latest), choose **Orchestrator-0.1.0-setup.exe** for a per-user installation or **Orchestrator-0.1.0-portable.exe** to run without installation. Releases appear after a maintainer publishes a version tag. Both include the Python worker. Windows supplies WebView2. Install [Git for Windows](https://git-scm.com/downloads/win) and your preferred CLI separately. The portable launcher extracts its payload temporarily. Your workspace persists in local app data.
+On [GitHub Releases](https://github.com/drupadh90/Orchestrator/releases/latest), choose **Orchestrator-0.1.1-setup.exe** for a per-user installation or **Orchestrator-0.1.1-portable.exe** to run without installation. Releases appear after a maintainer publishes a version tag. Both include the Python worker. Windows supplies WebView2. Install [Git for Windows](https://git-scm.com/downloads/win) and your preferred CLI separately. The portable launcher extracts its payload temporarily. Your workspace persists in local app data.
 
 **Unsigned builds** may trigger Microsoft Defender SmartScreen. Verify the source and checksum first. If you trust the file and see **Windows protected your PC**, select **More info**, check the filename, then choose **Run anyway**. If Windows policy blocks it, contact your administrator. [Microsoft's guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app)
 
@@ -40,7 +40,7 @@ The built-in router and local digest need no API key. **Settings → Smart Mode*
 
 “Tested” below means a real local connection prompt returned exactly `OK`. The [CLI references](docs/agents.md) document templates and their sources. Edit a command under **Settings → Agent commands**.
 
-| Agent | Handle | v0.1.0 verification |
+| Agent | Handle | v0.1.1 verification |
 | --- | --- | --- |
 | Codex CLI | `@codex` | Tested, 0.178.0, including portable release |
 | Antigravity CLI | `@agy` | Tested, 1.5.31, development build |
@@ -82,7 +82,7 @@ python -m pytest -q
 npm.cmd test
 npm.cmd run package
 cargo test --locked --manifest-path src-tauri/Cargo.toml
-python scripts/smoke.py release/Orchestrator-0.1.0-portable.exe --idle
+python scripts/smoke.py release/Orchestrator-0.1.1-portable.exe --idle
 ```
 
 The build puts both executables in `release\`. The Tauri shell embeds the Preact UI and supervises the frozen Python 3.12 worker over [stdio JSON-RPC](docs/ipc.md). Development uses bundled Vite assets without a local server. Restart after edits. The runtime display name comes from `productName` in `src-tauri/tauri.conf.json`. See [testing](docs/testing.md), [release instructions](docs/releasing.md) and [measured results](docs/verification.md).
