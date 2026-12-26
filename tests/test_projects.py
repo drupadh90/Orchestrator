@@ -6,6 +6,17 @@ from engine import projects
 from engine.projects import git, info, isolate
 
 
+def test_mount_point_discovery_preserves_broken_marker_guard(tmp_path, monkeypatch):
+    def missing(*args):
+        raise projects.GitError("fatal: not a git repository (or any parent up to mount point /)")
+
+    monkeypatch.setattr(projects, "git", missing)
+    assert not projects._check_root(tmp_path)
+    (tmp_path / ".git").write_text("broken")
+    with pytest.raises(projects.GitError, match="mount point"):
+        projects._check_root(tmp_path)
+
+
 @pytest.fixture
 def repo(tmp_path):
     project = tmp_path / "test project"

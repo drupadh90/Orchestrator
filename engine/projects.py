@@ -65,7 +65,7 @@ def _check_root(path: Path) -> bool:
     except GitError as exc:
         # Only Git's specific negative discovery result counts as a non-repo.
         # An unreadable or broken .git file must also fail closed.
-        if (str(exc).startswith("fatal: not a git repository (or any of the parent directories)")
+        if (str(exc).startswith("fatal: not a git repository")
                 and not _has_marker(path)):
             return False
         raise
