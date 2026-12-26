@@ -1,0 +1,31 @@
+{
+  "id": "dsh",
+  "name": "DeepSeek Harness",
+  "aliases": [
+    "deepseek-harness",
+    "deepseek-cli"
+  ],
+  "kind": "cli",
+  "detect": "dsh",
+  "version": [
+    "dsh",
+    "--version"
+  ],
+  "installUrl": "https://github.com/deepseek-ai/deepseek-harness",
+  "install": [],
+  "auth": "api-key",
+  "template": "dsh --profile headless {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/bundle/headless/README.md",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Official dsh developer preview. Configure its headless provider in the CLI environment. Default tool permissions apply. The separate DeepSeek API connection is chat-only."
+}

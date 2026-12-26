@@ -1,0 +1,28 @@
+{
+  "id": "trae",
+  "name": "TRAE Agent",
+  "aliases": [
+    "trae-agent",
+    "trae-cli"
+  ],
+  "kind": "cli",
+  "detect": "trae-cli",
+  "version": [],
+  "installUrl": "https://github.com/bytedance/TRAE-agent/blob/main/README.md",
+  "install": [],
+  "auth": "api-key",
+  "template": "trae-cli run {prompt} --working-dir {cwd}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://github.com/bytedance/TRAE-agent/blob/main/README.md",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "ByteDance's open-source agent, separate from the TRAE editor. Expose trae-cli on PATH and configure its model provider independently. Its shell tools can execute commands."
+}

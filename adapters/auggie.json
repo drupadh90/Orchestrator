@@ -1,0 +1,42 @@
+{
+  "id": "auggie",
+  "name": "Augment (Auggie)",
+  "aliases": [
+    "augment",
+    "augment-code"
+  ],
+  "kind": "cli",
+  "detect": "auggie",
+  "version": [
+    "auggie",
+    "--version"
+  ],
+  "installUrl": "https://docs.augmentcode.com/context-services/mcp/quickstart-anti-gravity",
+  "install": [
+    "npm",
+    "install",
+    "-g",
+    "@augmentcode/auggie"
+  ],
+  "auth": "own-login",
+  "template": "auggie --print --quiet --workspace-root {cwd} --no-discover-workspaces --instruction {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://docs.augmentcode.com/cli/reference",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Local 0.37.0 help verified. Sign in through Auggie. Print mode indexes the selected workspace without another prompt. Only run on projects you consent to index.",
+  "login": [
+    "auggie",
+    "account",
+    "status",
+    "--json"
+  ]
+}

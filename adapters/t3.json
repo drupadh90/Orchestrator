@@ -1,0 +1,31 @@
+{
+  "id": "t3",
+  "name": "T3 Code",
+  "aliases": [
+    "t3code",
+    "t3-code"
+  ],
+  "kind": "cli",
+  "detect": "t3",
+  "version": [
+    "t3",
+    "--version"
+  ],
+  "installUrl": "https://github.com/pingdotgg/t3code/releases",
+  "install": [],
+  "auth": "own-login",
+  "template": "t3 thread start --wait {cwd} {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://github.com/pingdotgg/t3code/blob/main/docs/user/outside-agents.md",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Local t3 0.1.16 thread start help verified. Requires a running T3 server and an exact project registration for the isolated directory. Set its default to local execution. Stop ends the waiting client only. Check the server thread before reviewing or discarding changes."
+}

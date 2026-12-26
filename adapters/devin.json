@@ -1,0 +1,35 @@
+{
+  "id": "devin",
+  "name": "Devin CLI",
+  "aliases": [
+    "devin-local"
+  ],
+  "kind": "cli",
+  "detect": "devin",
+  "version": [
+    "devin",
+    "--version"
+  ],
+  "installUrl": "https://docs.devin.ai/cli/reference/commands",
+  "install": [],
+  "auth": "own-login",
+  "template": "devin --print {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://docs.devin.ai/cli/reference/commands",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Devin Local. Print mode fails in untrusted workspaces. Review trust in the CLI first. The default template preserves workspace and tool permission checks.",
+  "login": [
+    "devin",
+    "auth",
+    "status"
+  ]
+}

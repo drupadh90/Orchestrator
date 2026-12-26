@@ -1,0 +1,22 @@
+{
+  "id": "zed",
+  "name": "Zed Agent",
+  "aliases": [
+    "zed-agent"
+  ],
+  "kind": "acp",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://zed.dev/download",
+  "install": [],
+  "auth": "own-login",
+  "template": "",
+  "stream": "plain",
+  "extract": "none",
+  "cancel": "none",
+  "capabilities": [],
+  "source": "https://zed.dev/acp/editor/zed",
+  "checked": "2026-12-27",
+  "status": "unsupported",
+  "notes": "Zed documents its role as an ACP client. No headless server for the built-in editor agent was verified. Connect the underlying external ACP agent directly."
+}

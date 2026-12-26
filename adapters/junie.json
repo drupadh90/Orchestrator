@@ -1,0 +1,31 @@
+{
+  "id": "junie",
+  "name": "JetBrains Junie",
+  "aliases": [
+    "jetbrains",
+    "jetbrains-junie"
+  ],
+  "kind": "cli",
+  "detect": "junie",
+  "version": [
+    "junie",
+    "--version"
+  ],
+  "installUrl": "https://junie.jetbrains.com/docs/junie-cli.html",
+  "install": [],
+  "auth": "own-login",
+  "template": "junie --project {cwd} --task {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://junie.jetbrains.com/docs/parameters.html",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Requires a configured Junie CLI. Non-interactive tasks can execute terminal tools. Only use trusted repositories."
+}

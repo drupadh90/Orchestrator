@@ -1,0 +1,23 @@
+{
+  "id": "windsurf",
+  "name": "Windsurf Cascade",
+  "aliases": [
+    "cascade",
+    "windsurf-cascade"
+  ],
+  "kind": "cli",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://docs.devin.ai/desktop/cascade",
+  "install": [],
+  "auth": "own-login",
+  "template": "",
+  "stream": "plain",
+  "extract": "none",
+  "cancel": "none",
+  "capabilities": [],
+  "source": "https://docs.devin.ai/desktop/cascade",
+  "checked": "2026-12-27",
+  "status": "unsupported",
+  "notes": "Devin Desktop has retired Cascade for new conversations. No supported standalone Cascade task interface was found. Use the separate Devin CLI or another ACP agent."
+}

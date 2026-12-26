@@ -1,0 +1,31 @@
+{
+  "id": "roo",
+  "name": "Roo Code",
+  "aliases": [
+    "roocode",
+    "roo-code"
+  ],
+  "kind": "cli",
+  "detect": "roo",
+  "version": [
+    "roo",
+    "--version"
+  ],
+  "installUrl": "https://github.com/RooCodeInc/Roo-Code/blob/main/apps/cli/README.md",
+  "install": [],
+  "auth": "own-login",
+  "template": "roo --print --require-approval --workspace {cwd} {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://github.com/RooCodeInc/Roo-Code/blob/main/apps/cli/README.md",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Archived upstream. For an existing CLI with a working provider only. Manual approval is required. Tasks that request approval may block or fail in print mode."
+}

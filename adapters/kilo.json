@@ -1,0 +1,36 @@
+{
+  "id": "kilo",
+  "name": "Kilo Code",
+  "aliases": [
+    "kilocode",
+    "kilo-code"
+  ],
+  "kind": "cli",
+  "detect": "kilo",
+  "version": [
+    "kilo",
+    "--version"
+  ],
+  "installUrl": "https://kilo.ai/docs/code-with-ai/platforms/cli",
+  "install": [
+    "npm",
+    "install",
+    "-g",
+    "@kilocode/cli"
+  ],
+  "auth": "own-login",
+  "template": "kilo run --dir {cwd} {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://kilo.ai/docs/code-with-ai/platforms/cli-reference",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Kilo CLI 1.x. Uses the configured provider and default permission policy. No automatic approval switch."
+}
