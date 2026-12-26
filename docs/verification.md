@@ -2,7 +2,13 @@
 
 The local x64 build used Python 3.12.16, Node.js 26.13, Rust 1.100 with the GNU toolchain, MinGW-w64 and WebView2. The [release workflow](../.github/workflows/release.yml) targets MSVC. These measurements cover development builds before the final project rename. Published binaries may have different sizes and performance. See the [release run](https://github.com/drupadh90/Orchestrator/actions/workflows/release.yml) for the tagged build.
 
-## Phase measurements
+## Orchestrator release check
+
+The renamed local setup (10,377,053 bytes) opened and responded. It was closed before installation. The portable build (13,330,804 bytes) returned seven agent records and passed the 60-second idle check. The application tree dropped from 107.7 MiB to 32.7 MiB. Startup from Rust entry took 2.135 seconds, above the two-second target even before extraction. The idle sample used 0.564% of one core. These are local GNU build measurements. The GitHub binaries use MSVC.
+
+The 190 Python and 19 frontend tests passed. The Rust suite initially reported a child still present in a process snapshot immediately after Stop. All nine standard Rust tests passed on five consecutive reruns. A follow-up test change on main waits up to three seconds for the specific child process handle to signal exit. Five more Rust suite runs passed. This change affects test code only.
+
+## Phase measurements before the rename
 
 The desktop diagnostic opens the webview and requests the workspace through Rust and the frozen Python worker. **Startup** measures Rust entry to the first workspace response. **Awake** covers the app's private working set, including WebView2 and the worker. It excludes external agents and the temporary parent launcher. Each row is a sample on one Windows machine, with varying cache and build load.
 

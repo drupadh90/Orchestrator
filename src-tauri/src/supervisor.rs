@@ -474,6 +474,11 @@ mod tests {
 
     #[test]
     fn stop_reaps_a_running_grandchild() {
+        use windows_sys::Win32::{
+            Foundation::WAIT_OBJECT_0,
+            System::Threading::{WaitForSingleObject, PROCESS_SYNCHRONIZE},
+        };
+
         let (id, cwd, events) = fake(
             "stop",
             "@powershell.exe -NoProfile -Command \"Write-Output ('CHILD:' + $PID + ':'); Start-Sleep 30\"\r\n",
@@ -490,6 +495,13 @@ mod tests {
         };
         assert!(memory()["runs"][&id].as_f64().unwrap() > 0.0);
         assert!(resident(child).is_some());
+        // Retain the exact child so a later PID reuse cannot affect this assertion.
+        // SAFETY: OpenProcess returns a fresh handle, owned here on success.
+        let process = unsafe {
+            let handle = OpenProcess(PROCESS_SYNCHRONIZE, 0, child);
+            assert!(!handle.is_null(), "{}", io::Error::last_os_error());
+            OwnedHandle::from_raw_handle(handle)
+        };
         stop(&id).unwrap();
         loop {
             let event = events.recv_timeout(Duration::from_secs(10)).unwrap();
@@ -498,7 +510,13 @@ mod tests {
                 break;
             }
         }
-        assert!(!children().values().any(|pids| pids.contains(&child)));
+        // Windows can finish tearing down the parent before its descendant.
+        // SAFETY: the synchronization handle stays owned through the bounded wait.
+        assert_eq!(
+            unsafe { WaitForSingleObject(process.as_raw_handle(), 3000) },
+            WAIT_OBJECT_0,
+            "grandchild did not exit after Stop"
+        );
         std::fs::remove_dir_all(cwd).unwrap();
     }
 }
