@@ -1,0 +1,26 @@
+Orchestrator is a local Windows desktop app for running coding agents in isolated Git worktrees. Review reports and diffs side by side, then choose which changes to keep.
+
+## Which file should I download?
+
+- **Orchestrator-Setup.exe** installs the app for your Windows account. Choose this for everyday use.
+- **Orchestrator-Portable.exe** runs from a temporary folder without installation. Your settings and history persist in local app data.
+
+Use Windows 10 or 11 x64 with Git and at least one coding-agent CLI or API key. Both files include the Python worker and use the Windows WebView2 runtime.
+
+## Install the latest stable build with PowerShell
+
+Review the [installer script](https://github.com/drupadh90/Orchestrator/blob/main/install.ps1) before running it. The script checks the installer against the published checksum before opening setup.
+
+```powershell
+irm https://raw.githubusercontent.com/drupadh90/Orchestrator/main/install.ps1 | iex
+```
+
+## Verify your download
+
+Download **SHA256SUMS.txt** from this release. Run `Get-FileHash .\Orchestrator-Setup.exe -Algorithm SHA256` in the download folder, substituting the portable filename if needed. Match the entire hash against the line for your file. If it differs, stop and discard the download.
+
+These builds are unsigned. If SmartScreen displays **Windows protected your PC**, verify the source, filename and checksum. If you trust the download, choose **More info** and **Run anyway**. If your administrator blocks the app, contact them.
+
+## Connect your agents
+
+Start with an installed CLI such as Codex, Claude Code or Gemini CLI, a custom command, or a chat-only API model. CLI tools use their own login. See the [support matrix](https://github.com/drupadh90/Orchestrator/blob/main/docs/agents.md) for verification levels and interface limits, and the [changelog](https://github.com/drupadh90/Orchestrator/blob/main/CHANGELOG.md) for changes in this release.

@@ -5,6 +5,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from checksums import checksums
+
 root = Path(__file__).resolve().parents[1]
 config = json.loads((root / "src-tauri/tauri.conf.json").read_text())
 name = config["productName"]
@@ -13,7 +15,7 @@ binary = root / "src-tauri/target/release"
 out = root / "release"
 out.mkdir(exist_ok=True)
 installer, = (binary / "bundle/nsis").glob(f"*{version}*setup.exe")
-shutil.copy2(installer, out / f"{name}-{version}-setup.exe")
+shutil.copy2(installer, out / f"{name}-Setup.exe")
 compiler = shutil.which("makensis") or next(
     (Path(os.environ["LOCALAPPDATA"]) / "tauri").rglob("makensis.exe"), None)
 if not compiler:
@@ -27,7 +29,7 @@ AutoCloseWindow true
 SetCompressor zlib
 Name "{name}"
 Icon "{root}\src-tauri\icons\icon.ico"
-OutFile "{out}\{name}-{version}-portable.exe"
+OutFile "{out}\{name}-Portable.exe"
 !include "FileFunc.nsh"
 Section
   InitPluginsDir
@@ -42,4 +44,5 @@ Section
 SectionEnd
 """, encoding="utf-8-sig")
 subprocess.run([str(compiler), "/V2", str(script)], check=True)
-print(f"Built both Windows executables in {out}")
+checksums(out, name)
+print(f"Built both Windows executables and SHA256SUMS.txt in {out}")

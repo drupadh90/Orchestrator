@@ -38,7 +38,8 @@ Quit all other instances from the tray before each check. The single-instance gu
 ```powershell
 python scripts/smoke.py src-tauri/target/debug/orchestrator.exe
 npm run package
-$portable = (Get-ChildItem release/*-portable.exe | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
+python scripts/checksums.py --check
+$portable = (Get-Item -LiteralPath release/Orchestrator-Portable.exe).FullName
 python scripts/smoke.py "$portable"
 python scripts/smoke.py "$portable" --idle
 ```
