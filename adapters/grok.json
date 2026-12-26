@@ -1,0 +1,31 @@
+{
+  "id": "grok",
+  "name": "Grok Build",
+  "aliases": [
+    "grok-cli",
+    "grok-build"
+  ],
+  "kind": "cli",
+  "detect": "grok",
+  "version": [
+    "grok",
+    "--version"
+  ],
+  "installUrl": "https://docs.grok.com/build/overview",
+  "install": [],
+  "auth": "own-login",
+  "template": "grok -p {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://docs.grok.com/build/cli/headless-scripting",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Use the official Grok Build binary. Other CLI projects share this executable name."
+}

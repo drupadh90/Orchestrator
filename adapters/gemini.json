@@ -1,0 +1,35 @@
+{
+  "id": "gemini",
+  "name": "Gemini CLI",
+  "aliases": [
+    "gemini-cli"
+  ],
+  "kind": "cli",
+  "detect": "gemini",
+  "version": [
+    "gemini",
+    "--version"
+  ],
+  "installUrl": "https://geminicli.com/docs/get-started/installation/",
+  "install": [
+    "npm",
+    "install",
+    "-g",
+    "@google/gemini-cli"
+  ],
+  "auth": "own-login",
+  "template": "gemini -p {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://geminicli.com/docs/cli/tutorials/automation/",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Legacy CLI. Google directs new users to Antigravity. Check access before depending on Gemini CLI."
+}

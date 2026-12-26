@@ -1,0 +1,31 @@
+{
+  "id": "agy",
+  "name": "Antigravity",
+  "aliases": [
+    "antigravity",
+    "antigravity-cli"
+  ],
+  "kind": "cli",
+  "detect": "agy",
+  "version": [
+    "agy",
+    "--version"
+  ],
+  "installUrl": "https://antigravity.google/docs/getting-started/?tab=cli",
+  "install": [],
+  "auth": "own-login",
+  "template": "agy --print {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://antigravity.google/docs/cli/headless/",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Verified print mode with local agy 1.5.31 help. Install and sign in through Google’s CLI."
+}

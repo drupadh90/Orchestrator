@@ -1,0 +1,35 @@
+{
+  "id": "opencode",
+  "name": "OpenCode",
+  "aliases": [
+    "open-code"
+  ],
+  "kind": "cli",
+  "detect": "opencode",
+  "version": [
+    "opencode",
+    "--version"
+  ],
+  "installUrl": "https://opencode.ai/docs/",
+  "install": [
+    "npm",
+    "install",
+    "-g",
+    "@opencode/cli"
+  ],
+  "auth": "own-login",
+  "template": "opencode run {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://opencode.ai/docs/cli/commands/",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Use the official v2 package. Configure a provider in OpenCode first."
+}

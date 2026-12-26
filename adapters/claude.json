@@ -1,0 +1,40 @@
+{
+  "id": "claude",
+  "name": "Claude Code",
+  "aliases": [
+    "claude-code",
+    "claudecode"
+  ],
+  "kind": "cli",
+  "detect": "claude",
+  "version": [
+    "claude",
+    "--version"
+  ],
+  "installUrl": "https://code.claude.com/docs/en/setup",
+  "install": [
+    "winget",
+    "install",
+    "Anthropic.ClaudeCode"
+  ],
+  "auth": "own-login",
+  "template": "claude -p {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://code.claude.com/docs/en/cli-reference",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Sign in through Claude Code. Print mode uses the CLI’s configured permissions.",
+  "login": [
+    "claude",
+    "auth",
+    "status"
+  ]
+}

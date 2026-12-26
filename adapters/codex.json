@@ -1,0 +1,41 @@
+{
+  "id": "codex",
+  "name": "Codex",
+  "aliases": [
+    "codex-cli",
+    "openai-codex"
+  ],
+  "kind": "cli",
+  "detect": "codex",
+  "version": [
+    "codex",
+    "--version"
+  ],
+  "installUrl": "https://github.com/openai/codex/blob/main/README.md",
+  "install": [
+    "npm",
+    "install",
+    "-g",
+    "@openai/codex"
+  ],
+  "auth": "own-login",
+  "template": "codex exec --sandbox workspace-write {prompt}",
+  "stream": "plain",
+  "extract": "last-message",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://developers.openai.com/codex/cli/",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Verified exec, workspace-write, last-message output and login status with local codex-cli 0.178.0 help.",
+  "login": [
+    "codex",
+    "login",
+    "status"
+  ]
+}

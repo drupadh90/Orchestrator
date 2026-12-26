@@ -1,0 +1,34 @@
+{
+  "id": "aider",
+  "name": "Aider",
+  "aliases": [
+    "aider-chat"
+  ],
+  "kind": "cli",
+  "detect": "aider",
+  "version": [
+    "aider",
+    "--version"
+  ],
+  "installUrl": "https://aider.chat/docs/install.html",
+  "install": [
+    "pipx",
+    "install",
+    "aider-chat"
+  ],
+  "auth": "own-login",
+  "template": "aider --no-auto-commits --message {prompt}",
+  "stream": "plain",
+  "extract": "terminal-tail",
+  "cancel": "process-tree",
+  "capabilities": [
+    "chat",
+    "edit-files",
+    "terminal",
+    "reports"
+  ],
+  "source": "https://aider.chat/docs/config/options.html",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Configure the model in Aider. Automatic commits are disabled. Tasks that require an interactive answer can stall."
+}
