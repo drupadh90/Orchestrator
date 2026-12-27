@@ -22,13 +22,14 @@ def fake_cli(folder, name, line, code=0):
 
 
 def test_probe_records_real_paths_versions_and_failures(monkeypatch, tmp_path):
+    monkeypatch.setattr(agents, "locations", lambda name: ())
     folder = tmp_path / "agent shims"
     folder.mkdir()
     monkeypatch.setenv("PATH", str(folder))
     codex = fake_cli(folder, "codex", "fake 1.2.3")
     fake_cli(folder, "agy", "cannot start", 9)
     found = {tool["id"]: tool for tool in agents.detect()}
-    assert set(found) == {"codex", "claude", "gemini", "opencode", "aider", "agy", "grok"}
+    assert set(found) >= {"codex", "claude", "gemini", "opencode", "aider", "agy", "grok"}
     assert Path(found["codex"]["path"]) == codex
     assert found["codex"]["version"] == "fake 1.2.3"
     assert found["codex"]["status"] == "detected"

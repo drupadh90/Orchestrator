@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Orchestrator adapter",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "aliases",
+    "kind",
+    "detect",
+    "version",
+    "installUrl",
+    "install",
+    "auth",
+    "template",
+    "stream",
+    "extract",
+    "cancel",
+    "capabilities",
+    "source",
+    "checked",
+    "status",
+    "notes"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "maxLength": 4096,
+      "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 4096
+    },
+    "detect": {
+      "type": "string",
+      "maxLength": 4096
+    },
+    "installUrl": {
+      "type": "string",
+      "maxLength": 4096,
+      "pattern": "^https://[^\\s]+$"
+    },
+    "template": {
+      "type": "string",
+      "maxLength": 4096
+    },
+    "source": {
+      "type": "string",
+      "maxLength": 4096,
+      "pattern": "^https://[^\\s]+$"
+    },
+    "checked": {
+      "type": "string",
+      "maxLength": 4096,
+      "format": "date"
+    },
+    "notes": {
+      "type": "string",
+      "maxLength": 4096
+    },
+    "protocolVersion": {"type": "string", "maxLength": 30},
+    "model": {
+      "type": "string",
+      "maxLength": 4096
+    },
+    "tool": {
+      "type": "string",
+      "maxLength": 4096
+    },
+    "field": {
+      "type": "string",
+      "maxLength": 4096
+    },
+    "provider": {
+      "type": "string",
+      "maxLength": 4096
+    },
+    "endpoint": {
+      "type": "string",
+      "maxLength": 4096
+    },
+    "aliases": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 512
+      },
+      "maxItems": 40
+    },
+    "version": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 512
+      },
+      "maxItems": 40
+    },
+    "install": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 512
+      },
+      "maxItems": 40
+    },
+    "login": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 512
+      },
+      "maxItems": 40
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "chat",
+          "edit-files",
+          "terminal",
+          "reports",
+          "resume-session"
+        ]
+      },
+      "maxItems": 40
+    },
+    "kind": {
+      "enum": [
+        "cli",
+        "custom",
+        "api",
+        "mcp",
+        "acp",
+        "http"
+      ]
+    },
+    "auth": {
+      "enum": [
+        "own-login",
+        "api-key",
+        "none"
+      ]
+    },
+    "stream": {
+      "enum": [
+        "plain",
+        "jsonl"
+      ]
+    },
+    "extract": {
+      "enum": [
+        "last-message",
+        "terminal-tail",
+        "protocol",
+        "json-field",
+        "response",
+        "none"
+      ]
+    },
+    "cancel": {
+      "enum": [
+        "process-tree",
+        "protocol",
+        "disconnect",
+        "none"
+      ]
+    },
+    "status": {
+      "enum": [
+        "tested-live",
+        "tested-fake",
+        "untested",
+        "unsupported"
+      ]
+    },
+    "arguments": {
+      "type": "object"
+    },
+    "preset": {
+      "type": "boolean"
+    }
+  }
+}

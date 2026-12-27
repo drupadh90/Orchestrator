@@ -32,7 +32,7 @@
   "source": "https://docs.augmentcode.com/cli/reference",
   "checked": "2026-12-27",
   "status": "tested-fake",
-  "notes": "Local 0.37.0 help verified. Sign in through Auggie. Print mode indexes the selected workspace without another prompt. Only run on projects you consent to index.",
+  "notes": "Local 0.37.0 help verified. The live worktree trial exited without creating hello.txt. Sign in through Auggie. Print mode indexes the selected workspace without another prompt. Only run on projects you consent to index.",
   "login": [
     "auggie",
     "account",

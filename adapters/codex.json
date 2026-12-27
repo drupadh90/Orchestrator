@@ -32,7 +32,7 @@
   "source": "https://developers.openai.com/codex/cli/",
   "checked": "2026-12-27",
   "status": "tested-fake",
-  "notes": "Verified exec, workspace-write, last-message output and login status with local codex-cli 0.178.0 help.",
+  "notes": "Verified local codex-cli 0.178.0 help. Both live worktree runs reported a read-only sandbox despite requesting workspace-write. Neither created hello.txt.",
   "login": [
     "codex",
     "login",

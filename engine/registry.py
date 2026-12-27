@@ -1,0 +1,114 @@
+"""Strict local manifests. Only built-ins can supply executable install or login probes."""
+import datetime
+import json
+import re
+import sys
+from pathlib import Path
+
+BUNDLE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
+SCHEMA = json.loads((BUNDLE / "engine/adapter.schema.json").read_bytes())
+BUILTINS = BUNDLE / "adapters"
+
+
+def _validate(value, rule, field="adapter"):
+    if "enum" in rule:
+        if value not in rule["enum"]:
+            raise ValueError(f"Unsupported {field}")
+        return
+    types = {"string": str, "boolean": bool, "array": list, "object": dict}
+    if type(value) is not types[rule["type"]]:
+        raise ValueError(f"Expected {rule['type']} for {field}")
+    if isinstance(value, dict) and "properties" in rule:
+        for name in rule["required"]:
+            if name not in value:
+                raise ValueError(f"Missing {name}")
+        for name, item in value.items():
+            if name not in rule["properties"]:
+                raise ValueError("Unknown manifest field")
+            _validate(item, rule["properties"][name], name)
+    if isinstance(value, list):
+        if len(value) > rule["maxItems"]:
+            raise ValueError(f"Too many {field}")
+        for item in value:
+            _validate(item, rule["items"], field)
+    if isinstance(value, str):
+        if (len(value) > rule["maxLength"] or len(value) < rule.get("minLength", 0)
+                or any(ord(c) < 32 for c in value)
+                or ("pattern" in rule and not re.fullmatch(rule["pattern"], value))):
+            raise ValueError(f"Invalid {field}")
+        if rule.get("format") == "date":
+            datetime.date.fromisoformat(value)
+
+
+def validate(item, user=False):
+    _validate(item, SCHEMA)
+    if item["id"] == "all" or not item["name"].strip():
+        raise ValueError("Invalid adapter identity")
+    if item["status"] == "unsupported" or item.get("preset"):
+        if user:
+            raise ValueError("User adapters must describe a runnable interface")
+        return
+    if user:
+        from engine.config import SENSITIVE
+        if SENSITIVE.search(json.dumps(item, ensure_ascii=False)):
+            raise ValueError("Never put credentials in an adapter file")
+        if item["install"] or item.get("login"):
+            raise ValueError("Only bundled manifests may run installers or authentication checks")
+        if item["version"] and item["version"] != [item["detect"], "--version"]:
+            raise ValueError("Only --version may run automatically")
+    kind = item["kind"]
+    if kind in ("cli", "custom", "acp", "mcp") and not item.get("endpoint"):
+        from engine.agents import validate as command
+        parts = command(item["template"], protocol=kind in ("acp", "mcp"))
+        if parts[0] != item["detect"] or any(v and v[0] != parts[0] for v in
+                                            (item["version"], item.get("login"))):
+            raise ValueError("Detection, probes and launch must use the same executable")
+        if "{model}" in parts and not item.get("model"):
+            raise ValueError("Supply model for {model}")
+        if item["extract"] == "json-field" and not item.get("field"):
+            raise ValueError("Supply field for JSONL extraction")
+    else:
+        if kind not in ("api", "http", "mcp") or not item.get("endpoint"):
+            raise ValueError("An API, webhook or remote MCP endpoint is required")
+        from engine.remote import manifest_record
+        if item.get("protocolVersion") == "2026-07-28":
+            raise ValueError("Use stdio for MCP 2026-07-28")
+        manifest_record(item)
+        if kind == "api" and not item.get("model"):
+            raise ValueError("Supply a chat model")
+        if "edit-files" in item["capabilities"]:
+            raise ValueError("Remote endpoints have no local editing tools")
+
+
+def builtins():
+    # The freezer already validated these. Extract a single compact index
+    # instead of opening a separate small file for every built-in at startup.
+    if getattr(sys, "frozen", False):
+        return json.loads((BUNDLE / "adapters.json").read_bytes()), []
+    return load(BUILTINS)
+
+
+def load(folder, user=False, reserved=()):
+    records, errors = {}, []
+    try:
+        paths = sorted(folder.glob("*.json"))
+    except OSError:
+        return {}, ["Cannot read adapters folder"]
+    for path in paths:
+        try:
+            if not path.is_file() or path.is_symlink():
+                raise ValueError("Expected a regular file")
+            with path.open("rb") as stream:
+                data = stream.read(65537)
+            if len(data) > 65536:
+                raise ValueError("Manifest exceeds 64 KiB")
+            item = json.loads(data.decode("utf-8-sig"))
+            validate(item, user)
+            key = item["id"]
+            if key in records or key in reserved:
+                raise ValueError("Duplicate or reserved adapter id")
+            records[key] = item
+        except (OSError, ValueError, RecursionError, TypeError, OverflowError) as exc:
+            detail = str(exc) if type(exc) is ValueError else "Cannot read valid UTF-8 JSON"
+            errors.append(f"{path.name}: {detail[:160]}")
+    return records, errors

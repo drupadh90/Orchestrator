@@ -27,5 +27,5 @@
   "source": "https://antigravity.google/docs/cli/headless/",
   "checked": "2026-12-27",
   "status": "tested-live",
-  "notes": "Local agy 1.5.31 created hello.txt in an isolated Git worktree. Sign in through Google’s CLI."
+  "notes": "Local agy 1.5.31 created hello.txt with the exact requested text in an isolated Git worktree. Sign in through Google’s CLI."
 }

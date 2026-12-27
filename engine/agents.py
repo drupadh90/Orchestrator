@@ -9,22 +9,41 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-# Each template is split into argv *before* substituting the prompt.
-# See docs/agents.md for the corresponding command reference.
-CATALOG = {
-    "codex": ("Codex", "codex exec --sandbox workspace-write {prompt}",
-              "https://developers.openai.com/codex/cli/"),
-    "claude": ("Claude Code", "claude -p {prompt}",
-               "https://code.claude.com/docs/en/quickstart"),
-    "gemini": ("Gemini CLI", "gemini -p {prompt}",
-               "https://geminicli.com/docs/get-started/installation/"),
-    "opencode": ("OpenCode", "opencode run {prompt}", "https://opencode.ai/docs/"),
-    "aider": ("Aider", "aider --no-auto-commits --message {prompt}",
-              "https://aider.chat/docs/install.html"),
-    "agy": ("Antigravity", "agy --print {prompt}",
-            "https://antigravity.google/docs/getting-started/?tab=cli"),
-    "grok": ("Grok Build", "grok -p {prompt}", "https://docs.grok.com/build/overview"),
-}
+from engine import registry
+
+
+def locations(tool):
+    # Named directories only. Never search project roots or recurse into disks.
+    home = Path.home()
+    yield home / ".local/bin"
+    yield home / ".cargo/bin"
+    yield home / ".t3/bin"
+    for key in ("PIPX_BIN_DIR", "UV_TOOL_BIN_DIR", "NPM_CONFIG_PREFIX"):
+        if os.getenv(key):
+            yield Path(os.environ[key])
+    if os.name == "nt":
+        if os.getenv("APPDATA"):
+            yield Path(os.environ["APPDATA"]) / "npm"
+        for key in ("LOCALAPPDATA", "ProgramFiles", "ProgramFiles(x86)"):
+            if os.getenv(key):
+                root = Path(os.environ[key])
+                for base in (root, root / "Programs"):
+                    yield base / tool
+                    yield base / tool / "bin"
+                if tool == "codex":
+                    yield root / "Programs/OpenAI/Codex/bin"
+
+
+def locate(name):
+    path = executable(name)
+    if path or os.path.dirname(name):
+        return path
+    for folder in locations(name):
+        if folder.is_absolute():
+            match = shutil.which(str(folder / name))
+            if match:
+                return match
+    return None
 
 
 def executable(name: str) -> str | None:
@@ -42,7 +61,7 @@ def executable(name: str) -> str | None:
     return None
 
 
-def validate(template: str) -> list[str]:
+def validate(template: str, protocol=False) -> list[str]:
     """Parse trusted local configuration, with no variable or shell expansion."""
     if not isinstance(template, str) or any(c in template for c in "\0\r\n"):
         raise ValueError("Enter one line containing a command and {prompt}")
@@ -55,14 +74,14 @@ def validate(template: str) -> list[str]:
     placeholder = re.compile(r"\{[a-zA-Z_]\w*\}")
     if not parts or not parts[0] or placeholder.search(parts[0]):
         raise ValueError("Start with an executable name or its absolute path")
-    if parts.count("{prompt}") != 1:
+    if parts.count("{prompt}") != int(not protocol):
         raise ValueError("Use {prompt} exactly once as a separate argument")
     for arg in parts[1:]:
-        if placeholder.search(arg) and arg not in ("{prompt}", "{cwd}"):
-            raise ValueError("Only separate {prompt} and {cwd} placeholders are supported")
+        if placeholder.search(arg) and arg not in ("{prompt}", "{cwd}", "{model}"):
+            raise ValueError("Only separate {prompt}, {model} and {cwd} placeholders are supported")
         if arg in ("|", "&&", ";", "||", "&", "<", ">", ">>"):
             raise ValueError("Shell operators are unsupported. Use the executable directly")
-        if arg.lower().startswith(("--dangerously-", "--yolo", "--skip-permissions")) or (
+        if arg.lower().startswith(("--dangerously-", "--yolo", "--skip-permissions", "--auto-approve", "--approve-all", "--allow-all", "--trust-all", "--skip-confirmations")) or (
             arg.rsplit("=", 1)[-1].lower() in ("danger-full-access", "bypasspermissions", "yolo")
         ):
             raise ValueError("Remove flags that bypass sandbox or permission checks")
@@ -72,14 +91,14 @@ def validate(template: str) -> list[str]:
     }:
         raise ValueError("Use a direct executable instead of a command shell")
     for prev, arg in zip(parts, parts[1:]):
-        if prev in ("-c", "-e", "--eval", "--command") and arg in ("{prompt}", "{cwd}"):
+        if prev in ("-c", "-e", "--eval", "--command") and arg in ("{prompt}", "{cwd}", "{model}"):
             raise ValueError("Placeholders cannot supply code to an interpreter")
     return parts
 
 
 def resolve(template: str) -> str | None:
     """Resolve a command for display without invoking or expanding it."""
-    return executable(validate(template)[0])
+    return locate(validate(template)[0])
 
 
 def _windows_launcher(path: Path) -> list[str]:
@@ -103,53 +122,116 @@ def _windows_launcher(path: Path) -> list[str]:
     raise ValueError("Use a native .exe or a standard npm shim. For scripts, specify the interpreter and script path")
 
 
-def argv(template: str, prompt: str, cwd: str) -> list[str]:
+def argv(template: str, prompt: str, cwd: str, model="", protocol=False) -> list[str]:
     """Return direct process arguments, keeping even multiline prompts atomic."""
-    parts = validate(template)
-    path = executable(parts[0])
+    parts = validate(template, protocol)
+    path = locate(parts[0])
     if not path:
         raise ValueError(f"Cannot find {parts[0]} on PATH. Use an absolute path or install the CLI")
     if not prompt.strip() or "\0" in prompt or "\0" in cwd:
         raise ValueError("Use a nonempty prompt and remove any NUL characters")
-    launcher = _windows_launcher(Path(path)) if os.name == "nt" else [path]
+    if "{model}" in parts and (not model or model.startswith("-")):
+        raise ValueError("Configure a valid model in the adapter")
+    launcher = launch_path(path)
     # Prevent a task that starts with a dash from being parsed as a CLI flag.
-    values = {"{prompt}": " " + prompt if prompt.startswith("-") else prompt, "{cwd}": cwd}
+    values = {"{prompt}": " " + prompt if prompt.startswith("-") else prompt, "{cwd}": cwd, "{model}": model}
     return launcher + [values.get(part, part) for part in parts[1:]]
 
 
-def _version(path: str) -> str:
-    # Files keep memory bounded even if --version is unusually noisy. Unlike
-    # PIPE they won't hold up shutdown when a wrapper leaves a child running.
+
+def launch_path(path):
+    if os.name != "nt":
+        return [path]
+    file = Path(path)
+    if file.name.lower() == "npm.cmd":
+        script = file.parent / "node_modules/npm/bin/npm-cli.js"
+        node = file.with_name("node.exe")
+        if node.is_file() and script.is_file():
+            return [str(node), str(script)]
+    if file.name.lower() == "t3.cmd":
+        # The desktop distribution wraps Electron as Node. Don't send a prompt to cmd.exe.
+        root = Path(os.environ["LOCALAPPDATA"]) / "Programs/t3code"
+        script = root / "resources/server.asar/apps/server/dist/bin.mjs"
+        app = root / "T3 Code (Beta).exe"
+        if app.is_file() and (root / "resources/server.asar").is_file():
+            return [str(app), str(script)]
+    return _windows_launcher(file)
+
+
+def launch_env(cmd):
+    if Path(cmd[0]).name == "T3 Code (Beta).exe":
+        return {"ELECTRON_RUN_AS_NODE": "1", "T3CODE_DESKTOP_CLI_LAUNCHER": "1",
+                "T3CODE_HOME": os.getenv("T3CODE_HOME", str(Path.home() / ".t3"))}
+    return {}
+
+
+BUILTINS, ERRORS = registry.builtins()
+CATALOG = {k: (m["name"], m["template"], m["installUrl"]) for k, m in BUILTINS.items()
+           if m["kind"] == "cli" and m["status"] != "unsupported" and not m.get("preset")}
+
+
+def _check(path, args):
+    # Arguments here are fixed version/login probes, never prompts or user data.
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         proc = subprocess.run(
-            [path, "--version"], timeout=6, stdin=subprocess.DEVNULL,
+            [path, *args], timeout=8, stdin=subprocess.DEVNULL,
             stdout=out, stderr=err, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         out.seek(0)
         err.seek(0)
-        stdout = out.read(1024).decode("utf-8", "replace").strip()
-        stderr = err.read(1024).decode("utf-8", "replace").strip()
-    if proc.returncode:
-        raise ValueError(stderr or stdout or f"--version exited with code {proc.returncode}")
-    if not (stdout or stderr):
-        raise ValueError("--version produced no output")
-    return (stdout or stderr).splitlines()[0][:200]
+        stdout = out.read(2048).decode("utf-8", "replace").strip()
+        stderr = err.read(2048).decode("utf-8", "replace").strip()
+    return proc.returncode, stdout or stderr
 
 
-def _probe(agent_id: str) -> dict:
-    name, template, url = CATALOG[agent_id]
-    path = executable(agent_id)
-    record = dict(id=agent_id, name=name, type="cli", template=template, url=url,
-                  path=path, version=None, error=None, status="not installed")
+def entry(m):
+    key = m["id"]
+    return dict(id=key, name=m["name"], type="cli", template=m["template"], url=m["installUrl"],
+                aliases=m["aliases"], kind=m["kind"], path=None, version=None, error=None,
+                status="scanning", capabilities=m["capabilities"], install=m["install"])
+
+
+def _probe(m):
+    path = locate(m["detect"])
+    record = entry(m) | dict(path=path, status="not installed")
     if path:
         try:
-            record.update(version=_version(path), status="detected")
+            record["status"] = "detected"
+            if m["version"]:
+                code, output = _check(path, m["version"][1:])
+                if code or not output:
+                    raise ValueError(output[:200] or f"Version probe returned {code} with no output")
+                record["version"] = output.splitlines()[0][:200]
+            if m.get("login"):
+                try:
+                    code, output = _check(path, m["login"][1:])
+                except (OSError, subprocess.TimeoutExpired):
+                    # An unavailable status service does not make the CLI unavailable.
+                    return record
+                # Never display, cache or log account details.
+                if re.search(r'not logged in|login required|not authenticated|please (?:log|sign) in|"loggedIn":\s*false', output, re.I):
+                    record["status"] = "needs login"
         except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
             record.update(status="error", error=str(exc))
     return record
 
 
-def detect() -> list[dict]:
-    """Probe independent tools concurrently and preserve catalog order."""
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        return list(pool.map(_probe, CATALOG))
+def runnable(items):
+    return [m for m in items.values() if m["status"] != "unsupported"
+            and not m.get("preset") and not m.get("endpoint")]
+
+
+def detect(items=None):
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        return list(pool.map(_probe, runnable(BUILTINS if items is None else items)))
+
+
+def install_command(m):
+    args = m["install"]
+    if not args or m["id"] not in BUILTINS or args != BUILTINS[m["id"]]["install"]:
+        raise ValueError("Use the official installation instructions")
+    path = locate(args[0])
+    if not path:
+        raise ValueError(f"Install {args[0]} first. See {m['installUrl']}")
+    return launch_path(path) + args[1:]
+
