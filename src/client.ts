@@ -2,7 +2,11 @@ import { invoke } from '@tauri-apps/api/core'
 
 export const providers = {
   openai: 'OpenAI', anthropic: 'Anthropic', xai: 'xAI / Grok',
-  gemini: 'Gemini', openrouter: 'OpenRouter', ollama: 'Ollama'
+  gemini: 'Gemini', openrouter: 'OpenRouter', ollama: 'Ollama',
+  deepseek: 'DeepSeek', compatible: 'OpenAI compatible', 'compatible-local': 'OpenAI compatible (local)',
+  webhook: 'HTTP webhook', 'webhook-local': 'HTTP webhook (local)',
+  'mcp-http': 'MCP over HTTP', 'mcp-local': 'MCP over HTTP (local)',
+  suparagent: 'Suparagent', 'copilot-cloud': 'Copilot cloud', jules: 'Jules'
 }
 export type Provider = keyof typeof providers
 
@@ -12,6 +16,12 @@ export type Agent = {
   path: string | null
   version: string | null
   url: string
+  capabilities?: string[]
+  kind?: string
+  fileProposal?: boolean
+  credentialId?: string
+  remoteAction?: boolean
+  install?: string[]
   template: string
   type: 'cli' | 'custom' | 'api'
   provider?: Provider
@@ -72,7 +82,7 @@ export type ChatMessage = {
   runs: string[]
 }
 
-export type ChatReply = {
+export type ChatReply = { kind: 'remote', token: string, text: string } | {
   kind: 'propose'
   agent: string
   task: string
@@ -150,6 +160,8 @@ export function message(error: unknown): string {
 }
 
 export function agentStatus(agent: Pick<Agent, 'path' | 'error' | 'status'> & Partial<Pick<Agent, 'connected' | 'type'>>) {
+  if (agent.status === 'scanning') return { label: 'Scanning…', tone: '' }
+  if (agent.status === 'needs login') return { label: 'Needs login', tone: 'warning' }
   if (agent.connected) return { label: 'Connected', tone: 'positive' }
   if (agent.error || agent.status === 'error') return { label: 'Check failed', tone: 'warning' }
   if (agent.type === 'api') return { label: 'Untested', tone: '' }

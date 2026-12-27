@@ -33,7 +33,7 @@ export function Preferences({ settings, commit, agents, editAgent, brand, versio
   const [status, setStatus] = useState('')
   const [taskError, setTaskError] = useState('')
   const { theme, concurrency, perAgent, conductor } = draft
-  const models = agents.filter(a => a.type === 'api' && a.connected)
+  const models = agents.filter(a => a.type === 'api' && !a.remoteAction && a.connected)
   const changes = preferenceChanges(settings, draft)
   const changed = Object.keys(changes).length !== 0
   const filters = [{ name: 'JSON configuration', extensions: ['json'] }]
@@ -203,7 +203,7 @@ export function Preferences({ settings, commit, agents, editAgent, brand, versio
               <h3>{agent.name}</h3>
               <code class="file-path">{agent.template}</code>
             </div>
-            <button class="button small" type="button" aria-label={'Edit ' + agent.name} onClick={() => editAgent(agent)}>
+            <button class="button small" type="button" disabled={agent.id.startsWith('!') || agent.kind === 'acp' || agent.kind === 'mcp'} aria-label={'Edit ' + agent.name} onClick={() => editAgent(agent)}>
               <Pencil size={13} />Edit
             </button>
           </div>)}

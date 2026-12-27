@@ -12,16 +12,24 @@ export function EditModel({ agent, close, saved }: {
   const [provider, setProvider] = useState<Provider>(agent?.provider ?? 'openai')
   const [model, setModel] = useState(agent?.model ?? '')
   const [stored, setStored] = useState(false)
-  const [checking, setChecking] = useState(!!agent && provider !== 'ollama')
+  const [checking, setChecking] = useState(!!agent && provider !== 'ollama' && !provider.endsWith('-local'))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [remove, setRemove] = useState(false)
   const input = useRef<HTMLInputElement>(null)
-  const local = provider === 'ollama'
+  const local = provider === 'ollama' || provider.endsWith('-local')
+  const cloud = provider === 'jules' || provider === 'copilot-cloud'
+  const endpoint = provider.startsWith('compatible') || provider.startsWith('webhook') ||
+    provider.startsWith('mcp-') || provider === 'suparagent'
+  const moved = endpoint && !!agent && model.split('|')[0].trim() !== agent.model?.split('|')[0].trim()
+  const action = cloud || (endpoint && !provider.startsWith('compatible'))
+  const hint = cloud ? 'owner/repository@branch' : provider.startsWith('compatible') ? 'Base URL | model ID'
+    : provider.startsWith('mcp-') ? 'Endpoint URL | tool name' : endpoint ? 'Endpoint URL'
+    : local ? 'Model name from ollama list' : 'Exact model ID from your provider'
 
   useEffect(() => {
     if (!agent || local) return
-    void invoke<boolean>('has_key', { id: agent.id, provider }).then(setStored)
+    void invoke<boolean>('has_key', { id: agent.credentialId ?? agent.id, provider }).then(setStored)
       .catch(e => setError(message(e))).finally(() => setChecking(false))
   }, [])
 
@@ -29,6 +37,7 @@ export function EditModel({ agent, close, saved }: {
     event.preventDefault()
     if (saving || checking) return
     const secret = input.current?.value.trim()
+    if (!local && moved && (remove || !secret)) return setError('Enter a new key for this endpoint. Saved keys stay bound to their previous address.')
     if (!remove && !local && !stored && !secret) return setError('Enter an API key to connect this provider.')
     setSaving(true)
     setError('')
@@ -40,7 +49,7 @@ export function EditModel({ agent, close, saved }: {
       setId(record.id)
       saved()
       if (!local && (remove || secret)) {
-        const target = { id: record.id, provider }
+        const target = { id: record.credentialId ?? record.id, provider }
         try {
           if (remove) await invoke('remove_key', target)
           else await invoke('store_key', { ...target, key: secret })
@@ -75,23 +84,24 @@ export function EditModel({ agent, close, saved }: {
           <input required value={name} maxLength={80} placeholder="Code reviewer" onInput={e => setName(e.currentTarget.value)} />
           {id && <p>Address this agent as <code>@{id}</code>.</p>}
         </label>
-        <label class="field">Model ID
+        <label class="field">{cloud || endpoint ? hint : 'Model ID'}
           <input required value={model} spellcheck={false} class="font-mono" onInput={e => setModel(e.currentTarget.value)}
-            placeholder={local ? 'Model name from ollama list' : 'Exact model ID from your provider'} />
+            placeholder={hint} />
         </label>
         {!local && <div class="mb-4">
           <label class="field mb-2"><span class="flex items-center gap-2"><KeyRound size={14} />API key</span>
             <input ref={input} type="password" disabled={remove} autoComplete="new-password" spellcheck={false}
               placeholder={checking ? 'Checking keychain…' : stored ? '••••••••   Saved in Windows Credential Manager' : 'Enter key'} />
-            <p>{stored ? 'Leave blank to keep your current key.' : 'Saved in Windows Credential Manager and excluded from exports.'}</p>
+            <p>{moved ? 'Enter a new key for the changed endpoint.' : stored ? 'Leave blank to keep your current key.' : 'Saved in Windows Credential Manager and excluded from exports.'}</p>
           </label>
           {stored && <label class="flex items-center gap-2 warning text-sm">
             <input type="checkbox" class="compare-box" checked={remove} onChange={e => setRemove(e.currentTarget.checked)} />
             Remove the saved key when I save this model
           </label>}
         </div>}
-        <p>{local ? 'Ollama must be running on this computer. Use a local model to work offline.'
-          : 'Prompts and attached paths go to this provider and may incur charges.'} API models return text only and cannot access your files.</p>
+        <p>{agent?.fileProposal ? 'This manifest accepts complete text files in isolated worktrees. Inspect the diff before merging.' : action ? 'This service can perform external actions. Use trusted endpoints only. Review results on the service.'
+          : local ? 'Start the local server before testing. Chat only, no file access.'
+          : 'Chat only. Prompts and attached paths go to this provider and may incur charges.'}</p>
         <div class="mt-6 flex gap-2 justify-end">
           <button type="button" class="button" onClick={close}>Cancel</button>
           <button type="submit" class={'button ' + (remove ? 'discard' : 'primary')} disabled={!name.trim() || !model.trim()}>

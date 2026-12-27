@@ -1,4 +1,4 @@
-import { open } from '@tauri-apps/plugin-dialog'
+import { open, confirm } from '@tauri-apps/plugin-dialog'
 import { ArrowUp, Bot, FolderPlus, FolderOpen, Paperclip, Terminal, UserRound, X, GitBranch } from 'lucide-preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { active, address, call, combinePaths, message, type Workspace, type Project, type ChatReply, type Run } from './client'
@@ -46,9 +46,13 @@ export function Chat({ workspace, project, show, agents, add, refresh }: {
     setError('')
     setChosen(agent)
     try {
-      const result = await call<ChatReply>('chat', {
-        prompt: command.trim(), project: path, refs, agent: agent || undefined, confirmInPlace: confirmed
-      })
+      const payload = { prompt: command.trim(), project: path, refs, agent: agent || undefined, confirmInPlace: confirmed }
+      let result = await call<ChatReply>('chat', payload)
+      if (result.kind === 'remote') {
+        if (!await confirm(result.text, { title: 'Confirm remote task', kind: 'warning', okLabel: 'Send task' })) return
+        result = await call<ChatReply>('chat', { ...payload, remoteToken: result.token })
+        if (result.kind === 'remote') throw new Error('The target changed. Review and send again.')
+      }
       setReply(result)
       if (result.kind === 'summary' || result.kind === 'runs') {
         setPrompt('')

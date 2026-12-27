@@ -1,3 +1,4 @@
+import { confirm } from '@tauri-apps/plugin-dialog'
 import { invoke } from '@tauri-apps/api/core'
 import { ArrowUpRight, Plus, RefreshCw, Pencil, BrainCircuit } from 'lucide-preact'
 import { useState } from 'preact/hooks'
@@ -18,6 +19,9 @@ export function Agents({ agents, runs, show, edit, scanning, scan, addProject, c
   const [error, setError] = useState('')
   const [testing, setTesting] = useState('')
   async function test(id: string) {
+    const target = agents.find(item => item.id === id)
+    if (target?.remoteAction && !await confirm('Test ' + target.name + ' at ' + target.model +
+      '? Webhook tests can perform external actions. Only continue if you trust the service.', { kind: 'warning' })) return
     setTesting(id)
     setError('')
     try {
@@ -32,9 +36,14 @@ export function Agents({ agents, runs, show, edit, scanning, scan, addProject, c
   const models = agents.filter(a => a.type === 'api')
   const found = local.filter(a => a.path).length
   const connected = agents.some(a => a.connected)
-  async function install(url: string) {
+  async function install(agent: Agent) {
     try {
-      await invoke('open_link', { url })
+      if (!agent.install?.length) return await invoke('open_link', { url: agent.url })
+      const plan = await call<{token: string, command: string[], url: string, executable: string}>('agent.plan', { id: agent.id })
+      if (await confirm([plan.command.join(' '), plan.executable, plan.url, 'This can download and run third-party software.'].join('\n\n'),
+        { title: 'Install ' + agent.name + '?', kind: 'warning', okLabel: 'Install' })) {
+        show(await call<Run>('agent.install', { id: agent.id, token: plan.token, confirmed: true }))
+      }
     } catch (e) {
       setError(message(e))
     }
@@ -55,7 +64,7 @@ export function Agents({ agents, runs, show, edit, scanning, scan, addProject, c
         <div class="min-w-0 flex-1">
           <h3>{!connected ? '1 · Connect your first agent' : !hasProject ? '2 · Choose a project' : '3 · Give your agent a task'}</h3>
           <p class="mt-1">{!connected
-            ? 'Connect / Test sends “Reply with exactly: OK”. Your provider may charge for this request.'
+            ? 'Connect / Test checks access or sends a short prompt. Provider charges may apply.'
             : !hasProject ? 'Select a Git repository. Each coding run gets its own branch and worktree.'
             : 'Start a chat and address your agent by name.'}</p>
         </div>
@@ -66,7 +75,7 @@ export function Agents({ agents, runs, show, edit, scanning, scan, addProject, c
       {[models, local].map((group, index) => !group.length && !index ? null : <section key={index}>
         <div class="section-label flex items-center justify-between">
           <h2>{index ? 'Command line' : 'API models'}</h2>
-          <span aria-live="polite">{index ? found + ' of ' + local.length + ' installed' : 'Text only · No file access'}</span>
+          <span aria-live="polite">{index ? found + ' of ' + local.length + ' installed' : 'Text models and remote services'}</span>
         </div>
         <ul class="panel divide-y divide-[var(--line)]">
         {group.map(agent => {
@@ -82,8 +91,8 @@ export function Agents({ agents, runs, show, edit, scanning, scan, addProject, c
                   {agent.version || '@' + agent.id}
                 </code>
               </div>
-              {agent.provider ? <div class="file-path">{providers[agent.provider]} · {agent.model}</div>
-                : agent.path && <div class="file-path" title={agent.path}>{agent.path}</div>}
+              {agent.provider ? <div class="file-path">{providers[agent.provider]} · {agent.fileProposal ? 'Isolated file proposals' : agent.remoteAction ? 'External actions' : 'Chat only'} · {agent.model}</div>
+                : agent.path && <div class="file-path" title={agent.path}>{agent.capabilities && !agent.capabilities.includes('edit-files') ? 'Chat only · ' : ''}{agent.path}</div>}
               {agent.error && <pre class="error-text">{agent.error}</pre>}
             </div>
             <span class={`status ${status.tone}`}>
@@ -91,17 +100,17 @@ export function Agents({ agents, runs, show, edit, scanning, scan, addProject, c
               {status.label}
             </span>
             <div class="flex items-center justify-end gap-2">
-              {!agent.path && agent.type === 'cli' ?
-                <button class="button small" onClick={() => install(agent.url)}
-                  aria-label={'Open install instructions for ' + agent.name}>
+              {!agent.path && agent.type === 'cli' && agent.status !== 'scanning' ?
+                <button class="button small" onClick={() => install(agent)}
+                  aria-label={'Install or open instructions for ' + agent.name}>
                   Install <ArrowUpRight size={14} />
                 </button>
-                : <button class="button small" disabled={!!testing}
+                : <button class="button small" disabled={!!testing || agent.status === 'scanning' || agent.id.startsWith('!')}
                     onClick={() => latest && active(latest) ? show(latest) : test(agent.id)}
-                    title={'Send “Reply with exactly: OK” to ' + agent.name + '. May use provider credits.'}>
+                    title={'Check access to ' + agent.name + '. May use provider credits.'}>
                     {testing === agent.id ? 'Starting…' : latest && active(latest) ? 'View test' : agent.connected ? 'Test again' : 'Connect / Test'}
                   </button>}
-              <button class="icon" aria-label={'Edit ' + agent.name} onClick={() => edit(agent)}><Pencil size={15} /></button>
+              <button class="icon" disabled={agent.id.startsWith('!') || agent.kind === 'acp' || agent.kind === 'mcp'} aria-label={'Edit ' + agent.name} onClick={() => edit(agent)}><Pencil size={15} /></button>
             </div>
           </li>
           )
@@ -109,7 +118,7 @@ export function Agents({ agents, runs, show, edit, scanning, scan, addProject, c
         {!group.length && <li class="p-5 muted">No agents found. Check your PATH and rescan.</li>}
         </ul>
       </section>)}
-      {(connected || runs.some(run => !run.test)) && <p class="mt-3">Tests send “Reply with exactly: OK” to the selected agent. Your provider may charge for this request.</p>}
+      {(connected || runs.some(run => !run.test)) && <p class="mt-3">Connection checks can send prompts to the selected agent. Provider charges may apply.</p>}
     </section>
   )
 }
