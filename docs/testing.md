@@ -44,7 +44,7 @@ python scripts/smoke.py "$portable"
 python scripts/smoke.py "$portable" --idle
 ```
 
-The runner passes `--diagnose` and reads a new `last.jsonl` from `%LOCALAPPDATA%\org.orchestrator.desktop\diagnostics`. This separate workspace can retain previous diagnostic runs and cached detection. It still uses your Windows session, installed tools, CLI accounts and system environment. The normal check requires the webview to request workspace data and the worker to return at least seven agent records. Missing CLIs also have records.
+The runner passes `--diagnose` and reads a new `last.jsonl` from `%LOCALAPPDATA%\org.orchestrator.desktop\diagnostics`. This separate workspace can retain previous diagnostic runs and cached detection. It still uses your Windows session, installed tools, CLI accounts and system environment. The normal check requires the webview to request workspace data and the worker to return at least as many agent records as there are runnable bundled command and stdio profiles. Missing CLIs also have records.
 
 Read the measurements as follows.
 
@@ -52,6 +52,17 @@ Read the measurements as follows.
 - **awake.app** and **idle.app** measure app-process memory in MiB, with tracked CLI trees reported separately in **runs**. **private** indicates whether Windows supplied private working sets throughout. A false value indicates a resident-memory fallback. Compare like measurements with the 120 MB goal.
 - **--idle** holds the app open through the worker timeout. The script checks for a smaller process count after at least 60 seconds. Confirm in Task Manager that the matching worker exited. When present, **idleCpuPercentOfOneCore** estimates CPU use across a 25-second sample.
 - The reported total duration includes measurement delays. Review memory, CPU and startup readings yourself. The smoke assertions do not enforce the performance targets.
+
+## Startup profiling
+
+Run these separately with the desktop closed. The first command includes extraction and the retirement check. The second launches the unpacked release executable.
+
+```powershell
+.\scripts\profile.ps1 -Idle
+.\scripts\profile.ps1 -Executable src-tauri/target/release/orchestrator.exe
+```
+
+The profiler uses Windows file notifications. **wallMs** runs from process launch to observation of the workspace response, including any time spent extracting the portable payload. **workerReady.spawnAndHandshakeMs** counts the worker startup within the Rust clock. **webviewRequest.ms** is when the bridge first handles the webview request. The two overlap. **detection.ms** times a background scan when the cached result is missing or expired. Short diagnostic sessions can end before this event. **launchedProcessWorkingSetMiB** is a separate working-set sample at bootstrap and includes shared pages. Do not add it to the private total for the direct executable.
 
 ## Optional live agent check
 
