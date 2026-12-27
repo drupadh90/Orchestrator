@@ -15,6 +15,9 @@ CATALOG = [
 @pytest.mark.parametrize("text,agent,task", [
     (" @CLAUDE review the auth code and report bugs  ", "claude", "review the auth code and report bugs"),
     ("@grok build a dashboard", "grok", "build a dashboard"),
+    ("@Grok Build review a dashboard", "grok", "review a dashboard"),
+    ("@Claude Code review this", "claude", "review this"),
+    ("@claude code a solution", "claude", "code a solution"),
     ("@all implement this feature, best version wins", "all", "implement this feature, best version wins"),
     ("@codex: fix reports.py", "codex", "fix reports.py"),
     ("@codex, summarise all reports", "codex", "summarise all reports"),

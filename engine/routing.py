@@ -85,7 +85,16 @@ def route(text: str, agents: list[dict]) -> dict:
         # display name is Grok Build. Prefer exact IDs over longer aliases.
         token = re.match(r"@([^\s:,]+)(?:[:,]\s*|\s+|$)", text)
         if token and token[1].casefold() in names.values():
-            return _task(_lookup(token[1], names), text[token.end():])
+            agent = _lookup(token[1], names)
+            # A full display name as printed in Agents is also addressable.
+            # Do not strip a task verb in "@grok build" or "@claude code".
+            for row in agents:
+                if row["id"] == agent and " " in row["name"]:
+                    label = "@" + re.escape(row["name"]) + r"(?:[:,]\s*|\s+|$)"
+                    match = re.match(label, text)
+                    if match:
+                        return _task(agent, text[match.end():])
+            return _task(agent, text[token.end():])
         for name in sorted(names, key=len, reverse=True):
             pattern = re.escape(name).replace(r"\ ", r"[ \t]+")
             match = re.match(r"@" + pattern + r"(?:[:,]\s*|\s+|$)", text, re.I)
