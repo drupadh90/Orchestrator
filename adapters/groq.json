@@ -1,0 +1,26 @@
+{
+  "id": "groq",
+  "name": "Groq",
+  "aliases": [],
+  "kind": "api",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://console.groq.com/docs/openai",
+  "install": [],
+  "auth": "api-key",
+  "template": "",
+  "stream": "plain",
+  "extract": "response",
+  "cancel": "disconnect",
+  "capabilities": [
+    "chat",
+    "reports"
+  ],
+  "source": "https://console.groq.com/docs/openai",
+  "checked": "2026-12-27",
+  "status": "untested",
+  "notes": "Chat only. Use the compatible provider with https://api.groq.com/openai/v1 | model. Verify the deployed base URL.",
+  "preset": true,
+  "provider": "compatible",
+  "endpoint": "https://api.groq.com/openai/v1"
+}

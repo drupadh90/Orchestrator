@@ -1,0 +1,25 @@
+{
+  "id": "xai",
+  "name": "xAI / Grok",
+  "aliases": [],
+  "kind": "api",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://docs.grok.com/developers/grok-4-7",
+  "install": [],
+  "auth": "api-key",
+  "template": "",
+  "stream": "plain",
+  "extract": "response",
+  "cancel": "disconnect",
+  "capabilities": [
+    "chat",
+    "reports"
+  ],
+  "source": "https://docs.grok.com/developers/grok-4-7",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Chat only. Set a model ID and connect in API model.",
+  "preset": true,
+  "provider": "xai"
+}

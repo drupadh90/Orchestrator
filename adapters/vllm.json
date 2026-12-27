@@ -1,0 +1,26 @@
+{
+  "id": "vllm",
+  "name": "vLLM",
+  "aliases": [],
+  "kind": "api",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://docs.vllm.ai/en/latest/serving/online_serving/openai_compatible_server/",
+  "install": [],
+  "auth": "none",
+  "template": "",
+  "stream": "plain",
+  "extract": "response",
+  "cancel": "disconnect",
+  "capabilities": [
+    "chat",
+    "reports"
+  ],
+  "source": "https://docs.vllm.ai/en/latest/serving/online_serving/openai_compatible_server/",
+  "checked": "2026-12-27",
+  "status": "untested",
+  "notes": "Chat only. Use the compatible local provider with http://127.0.0.1:8000/v1 | model. Verify the deployed base URL.",
+  "preset": true,
+  "provider": "compatible-local",
+  "endpoint": "http://127.0.0.1:8000/v1"
+}

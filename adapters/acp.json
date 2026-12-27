@@ -1,0 +1,25 @@
+{
+  "id": "acp",
+  "name": "ACP agent",
+  "aliases": [],
+  "kind": "acp",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://agentclientprotocol.com/protocol/initialization",
+  "install": [],
+  "auth": "own-login",
+  "template": "",
+  "stream": "jsonl",
+  "extract": "protocol",
+  "cancel": "protocol",
+  "capabilities": [
+    "chat",
+    "reports"
+  ],
+  "source": "https://agentclientprotocol.com/protocol/initialization",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Drop in an ACP stdio command. Permissions are declined, not granted automatically.",
+  "preset": true,
+  "provider": "acp"
+}

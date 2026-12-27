@@ -1,0 +1,25 @@
+{
+  "id": "compatible",
+  "name": "OpenAI-compatible endpoint",
+  "aliases": [],
+  "kind": "api",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create",
+  "install": [],
+  "auth": "api-key",
+  "template": "",
+  "stream": "plain",
+  "extract": "response",
+  "cancel": "disconnect",
+  "capabilities": [
+    "chat",
+    "reports"
+  ],
+  "source": "https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Chat only. Set base URL | model. Use the local option for a keyless loopback server.",
+  "preset": true,
+  "provider": "compatible"
+}

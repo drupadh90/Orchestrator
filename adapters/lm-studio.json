@@ -1,0 +1,28 @@
+{
+  "id": "lm-studio",
+  "name": "LM Studio",
+  "aliases": [
+    "lmstudio"
+  ],
+  "kind": "api",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://lmstudio.ai/docs/developer/openai-compat",
+  "install": [],
+  "auth": "none",
+  "template": "",
+  "stream": "plain",
+  "extract": "response",
+  "cancel": "disconnect",
+  "capabilities": [
+    "chat",
+    "reports"
+  ],
+  "source": "https://lmstudio.ai/docs/developer/openai-compat",
+  "checked": "2026-12-27",
+  "status": "untested",
+  "notes": "Chat only. Use the compatible local provider with http://127.0.0.1:1234/v1 | model. Verify the deployed base URL.",
+  "preset": true,
+  "provider": "compatible-local",
+  "endpoint": "http://127.0.0.1:1234/v1"
+}

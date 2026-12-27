@@ -1,0 +1,25 @@
+{
+  "id": "mcp",
+  "name": "MCP tool",
+  "aliases": [],
+  "kind": "mcp",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://modelcontextprotocol.io/specification/2025-11-25/basic/transports",
+  "install": [],
+  "auth": "api-key",
+  "template": "",
+  "stream": "jsonl",
+  "extract": "protocol",
+  "cancel": "protocol",
+  "capabilities": [
+    "chat",
+    "reports"
+  ],
+  "source": "https://modelcontextprotocol.io/specification/2025-11-25/basic/transports",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Select one tool on an authenticated or loopback Streamable HTTP server, or configure a local stdio manifest.",
+  "preset": true,
+  "provider": "mcp-http"
+}

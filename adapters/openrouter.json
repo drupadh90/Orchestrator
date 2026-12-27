@@ -1,0 +1,25 @@
+{
+  "id": "openrouter",
+  "name": "OpenRouter",
+  "aliases": [],
+  "kind": "api",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://openrouter.ai/docs/api-reference/overview",
+  "install": [],
+  "auth": "api-key",
+  "template": "",
+  "stream": "plain",
+  "extract": "response",
+  "cancel": "disconnect",
+  "capabilities": [
+    "chat",
+    "reports"
+  ],
+  "source": "https://openrouter.ai/docs/api-reference/overview",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Chat only. Set a model ID and connect in API model.",
+  "preset": true,
+  "provider": "openrouter"
+}

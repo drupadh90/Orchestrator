@@ -1,0 +1,22 @@
+{
+  "id": "codex-cloud",
+  "name": "Codex cloud",
+  "aliases": [],
+  "kind": "http",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://developers.openai.com/codex/cli/reference/",
+  "install": [],
+  "auth": "api-key",
+  "template": "",
+  "stream": "plain",
+  "extract": "none",
+  "cancel": "none",
+  "capabilities": [],
+  "source": "https://developers.openai.com/codex/cli/reference/",
+  "checked": "2026-12-27",
+  "status": "unsupported",
+  "notes": "Local Codex 0.178.0 rejected the cloud subcommand. No supported GitHub-authenticated submission interface verified here. Use local Codex or a custom command if a documented interface becomes available.",
+  "preset": true,
+  "provider": "codex-cloud"
+}

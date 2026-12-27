@@ -1,0 +1,25 @@
+{
+  "id": "gemini-api",
+  "name": "Gemini API",
+  "aliases": [],
+  "kind": "api",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://ai.google.dev/api/generate-content",
+  "install": [],
+  "auth": "api-key",
+  "template": "",
+  "stream": "plain",
+  "extract": "response",
+  "cancel": "disconnect",
+  "capabilities": [
+    "chat",
+    "reports"
+  ],
+  "source": "https://ai.google.dev/api/generate-content",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Chat only. Set a model ID and connect in API model.",
+  "preset": true,
+  "provider": "gemini"
+}

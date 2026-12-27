@@ -1,0 +1,25 @@
+{
+  "id": "openai",
+  "name": "OpenAI Responses",
+  "aliases": [],
+  "kind": "api",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://developers.openai.com/api/reference/typescript/resources/responses/methods/create",
+  "install": [],
+  "auth": "api-key",
+  "template": "",
+  "stream": "plain",
+  "extract": "response",
+  "cancel": "disconnect",
+  "capabilities": [
+    "chat",
+    "reports"
+  ],
+  "source": "https://developers.openai.com/api/reference/typescript/resources/responses/methods/create",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Chat only. Set a model ID and connect in API model.",
+  "preset": true,
+  "provider": "openai"
+}

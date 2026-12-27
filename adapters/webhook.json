@@ -1,0 +1,25 @@
+{
+  "id": "webhook",
+  "name": "Custom HTTP webhook",
+  "aliases": [],
+  "kind": "http",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://github.com/drupadh90/Orchestrator/blob/main/docs/adapters.md",
+  "install": [],
+  "auth": "api-key",
+  "template": "",
+  "stream": "plain",
+  "extract": "response",
+  "cancel": "disconnect",
+  "capabilities": [
+    "chat",
+    "reports"
+  ],
+  "source": "https://github.com/drupadh90/Orchestrator/blob/main/docs/adapters.md",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "POST a task and receive a JSON result or a bounded SSE or NDJSON stream. Server behavior is external.",
+  "preset": true,
+  "provider": "webhook"
+}
