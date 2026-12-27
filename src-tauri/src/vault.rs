@@ -10,7 +10,18 @@ static LOCK: Mutex<()> = Mutex::new(());
 fn account(id: &str, provider: &str) -> Result<String, String> {
     if !matches!(
         provider,
-        "openai" | "anthropic" | "xai" | "gemini" | "openrouter"
+        "openai"
+            | "anthropic"
+            | "xai"
+            | "gemini"
+            | "openrouter"
+            | "deepseek"
+            | "compatible"
+            | "webhook"
+            | "mcp-http"
+            | "jules"
+            | "copilot-cloud"
+            | "suparagent"
     ) {
         return Err("Choose a hosted API provider.".into());
     }

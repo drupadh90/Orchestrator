@@ -1,11 +1,35 @@
 """Text-only API calls. SQLite and all continuations run on the worker's main thread."""
 import json
 import threading
+import time
+from engine import remote
 import uuid
 from concurrent.futures import Future
 
 from engine.runs import identifier
 from engine.config import SENSITIVE
+
+
+class Cancellation(threading.Event):
+    """Wake transports immediately when Stop arrives, including during startup."""
+    def __init__(self):
+        super().__init__()
+        self.lock = threading.Lock()
+        self.callbacks = []
+
+    def on_cancel(self, callback):
+        with self.lock:
+            if not self.is_set():
+                self.callbacks.append(callback)
+                return
+        callback()
+
+    def set(self):
+        with self.lock:
+            super().set()
+            callbacks, self.callbacks = self.callbacks, []
+        for callback in callbacks:
+            callback()
 
 
 class Models:
@@ -21,9 +45,16 @@ class Models:
             raise ValueError("Credentials belong in the key field only")
         if not name or len(name) > 80 or not model or len(model) > 180 or provider not in PROVIDERS:
             raise ValueError("Enter a name, supported provider and model ID")
+        if provider in remote.PROVIDERS:
+            remote.parts(provider, model)
         key = p.get("id") or identifier(name)
         if p.get("id"):
-            if self.agent(key)["type"] != "api":
+            previous = self.agent(key)
+            if previous.get("manifest"):
+                if (name, model, provider) != (previous["name"], previous["model"], previous["provider"]):
+                    raise ValueError("Edit this adapter in its manifest")
+                return previous
+            if previous["type"] != "api":
                 raise ValueError("Only API entries can be edited as models")
         elif any(a["id"] == key for a in self.catalog()):
             raise ValueError("That agent name is already taken")
@@ -42,11 +73,11 @@ class Models:
         request = run_id or uuid.uuid4().hex
         if len(self.requests) >= 18:
             raise ValueError("Too many pending model requests")
-        self.requests[request] = (agent, prompt, done, threading.Event())
-        if agent["provider"] == "ollama":
+        self.requests[request] = (agent, prompt, done, Cancellation())
+        if agent["provider"] in remote.LOCAL | {"ollama"}:
             self.authorize({"request": request})
         else:
-            self.emit("credential", {"request": request, "agent": agent["id"], "provider": agent["provider"]})
+            self.emit("credential", {"request": request, "agent": agent.get("credentialId", agent["id"]), "provider": agent["provider"]})
 
     def authorize(self, params):
         """A credential reply never passes through the webview, event log or SQLite."""
@@ -56,15 +87,26 @@ class Models:
             return
         agent, prompt, _, cancel = pending
         key = params.pop("key", "")
-        if agent["provider"] != "ollama" and not key:
+        if agent["provider"] not in remote.LOCAL | {"ollama"} and not key:
             self.resolve_model(request, "", "No key available in Windows Credential Manager. Save the key in Agents.")
             return
+
+        run = self.run(request) if len(request) == 12 else {"test": False, "id": request}
+        options = self.manifests.get(agent["id"], {})
 
         def execute():
             output, error = "", ""
             try:
                 from engine.providers import generate
-                output = generate(agent["provider"], agent["model"], prompt, key, cancel)
+                if agent["provider"] in remote.PROVIDERS:
+                    stream = self.stream(run, cancel, key) if len(request) == 12 else None
+                    try:
+                        output = remote.execute(agent, prompt, key, cancel, stream or (lambda _: None), run, options)
+                    finally:
+                        if stream:
+                            stream(None)
+                else:
+                    output = generate(agent["provider"], agent["model"], prompt, key, cancel)
                 if key and key in output:
                     output = output.replace(key, "[redacted]")
             except ValueError as exc:
@@ -80,13 +122,64 @@ class Models:
         if item:
             item[2](output, error)
 
+    def stream(self, run, cancel, key=""):
+        last = 0.0
+        pending = ""
+        def emit(text):
+            nonlocal last, pending
+            if cancel.is_set():
+                return
+            if text is None:
+                text, pending = pending, ""
+            elif key:
+                # Keep a partial credential across stream boundaries out of logs.
+                text = (pending + text).replace(key, "[redacted]")
+                pending = ""
+                for length in range(min(len(text), len(key)-1), 0, -1):
+                    if text.endswith(key[:length]):
+                        text, pending = text[:-length], text[-length:]
+                        break
+            with self.log(run).open("a", encoding="utf-8") as handle:
+                handle.write(text)
+            now = time.monotonic()
+            if now - last > 0.06:
+                self.emit("output", {"id": run["id"], "text": text[-32768:]})
+                last = now
+        return emit
+
+    def protocol_run(self, run, spec, argv, prompt):
+        from engine.protocols import execute
+        cancel = Cancellation()
+        request = run["id"]
+        self.requests[request] = (spec, prompt, self.completion(run), cancel)
+        def worker():
+            output, error = "", ""
+            try:
+                output = execute(spec["kind"], argv, run["cwd"], prompt, spec, cancel, self.stream(run, cancel))
+            except (ValueError, OSError) as exc:
+                error = str(exc)
+            except Exception:
+                error = "Protocol failed. Verify the server and protocol version."
+            self.post(lambda: self.resolve_model(request, output, error))
+        threading.Thread(target=worker, daemon=True, name=spec["kind"]).start()
+
     def model_run(self, run, agent, prompt):
         run["model"] = agent["model"]
         self.store(run)
+        self.request_model(agent, prompt, self.completion(run), run["id"])
 
+    def completion(self, run):
         def done(output, error):
             try:
-                self.log(run).write_text(output or error, encoding="utf-8")
+                log = self.log(run)
+                message = output or error
+                if not log.exists():
+                    log.write_text(message, encoding="utf-8")
+                else:
+                    from engine.runs import tail
+                    if not tail(log).rstrip().endswith(message.rstrip()):
+                        with log.open("a", encoding="utf-8") as handle:
+                            handle.write("\n" + message)
                 if output:
                     self.log(run).with_suffix(".answer").write_text(output, encoding="utf-8")
                 self.emit("output", {"id": run["id"], "text": (output or error)[-32768:]})
@@ -95,7 +188,7 @@ class Models:
             self.finish(run, dict(code=1 if error else 0, error=error))
             self.dispatch()
 
-        self.request_model(agent, prompt, done, run["id"])
+        return done
 
     def stop_model(self, run):
         from engine.providers import abort
@@ -105,6 +198,8 @@ class Models:
 
     def conduct(self, prompt, transform, fallback):
         agent = self.agent(self.settings()["conductor"])
+        if agent.get("remoteAction") or not agent["connected"]:
+            raise ValueError("Select a connected chat-only conductor")
         future = Future()
 
         def complete(output, error):

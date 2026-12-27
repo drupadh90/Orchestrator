@@ -97,7 +97,10 @@ def _metadata(item):
     record = dict(item, env={})
     if kind == "api":
         from engine.providers import PROVIDERS
-        if item["provider"] not in PROVIDERS or not re.fullmatch(r"[\w@][\w@.:/~+-]{0,179}", item["model"]):
+        from engine import remote
+        if item["provider"] in remote.PROVIDERS:
+            remote.parts(item["provider"], item["model"])
+        elif item["provider"] not in PROVIDERS or not re.fullmatch(r"[\w@][\w@.:/~+-]{0,179}", item["model"]):
             raise ValueError("Invalid provider or model identifier")
         record.update(path=None, error=None, url="", version=None, template="", status="configured")
     elif kind in ("cli", "custom"):

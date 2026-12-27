@@ -15,7 +15,8 @@ _ENDPOINTS = {
     "openrouter": ("openrouter.ai", "/api/v1/chat/completions"),
     "ollama": ("127.0.0.1", "/api/chat"),
 }
-PROVIDERS = frozenset(_ENDPOINTS)
+from engine import remote
+PROVIDERS = frozenset(_ENDPOINTS) | remote.PROVIDERS
 _TIMEOUT = 60
 _LIMIT = 1024 * 1024
 _active = {}
@@ -37,7 +38,7 @@ def abort(cancel: threading.Event):
 
 
 def _request(provider, model, prompt, key):
-    if provider not in PROVIDERS:
+    if provider not in _ENDPOINTS:
         raise ValueError("Choose a supported API provider")
     if not isinstance(model, str) or not re.fullmatch(r"[\w@][\w@.:/~+-]{0,255}", model):
         raise ValueError("Enter a model identifier without spaces or URLs")
