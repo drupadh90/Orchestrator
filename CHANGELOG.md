@@ -2,7 +2,7 @@
 
 This project follows semantic versioning. Changes are grouped by release.
 
-## 0.2.0 (unreleased)
+## 0.2.0
 
 - Fixed Git discovery on filesystems where the parent search stops at a mount point. Broken repository markers still fail closed.
 - Validated JSON adapters, background detection with a 15-minute cache, aliases, name suggestions and confirmed install commands.
