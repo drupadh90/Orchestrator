@@ -21,29 +21,21 @@ npm.cmd run dev
 Restart the app after changes. The development command freezes the Python
 worker, builds the frontend and starts Tauri without a watcher.
 
-## Add a CLI adapter
+## Add an agent in 15 minutes
 
-1. Check the executable's `--version`, `--help` and any subcommand help. Find
-   the official installation page. If the CLI is unavailable, use its official
-   reference and mark the adapter untested in [the support table](README.md)
-   and [adapter notes](docs/agents.md).
-2. Add an entry to `CATALOG` in [engine/agents.py](engine/agents.py). The key
-   is the lowercase executable name on PATH and becomes the chat handle. The
-   tuple contains the display name, command template and official HTTPS
-   installation URL. Check for collisions with existing handles and `all`.
-3. Use a noninteractive, single-turn command. Put `{prompt}` in a separate
-   argument exactly once. Include `{cwd}` only when the tool needs an explicit
-   path. Keep normal sandbox and approval settings. Never interpolate user
-   text into shell commands or place credentials in a template.
-4. Extend the fake CLI cases in [tests/test_agents.py](tests/test_agents.py).
-   Assert exact arguments for a multiline task, quoting, a leading dash and
-   paths with spaces. Cover a missing binary and a nonzero exit. If the agent
-   has a separate final-answer file, handle it in [engine/runs.py](engine/runs.py)
-   and add report evidence tests. Add routing cases for names or aliases.
-5. Run the checks below. For a live check, choose **Agents → Connect / Test**
-   with a local account you control. This sends a short prompt and may incur
-   provider charges. Record the CLI version and actual outcome separately from
-   automated test results. Automated adapter tests must never call paid APIs.
+1. Copy [adapters/agy.json](adapters/agy.json) to a new lowercase filename. Use the same unique ID in the JSON. Reserve `all` for broadcast. Set the name, aliases, real install link and the date you checked the official source. Start at `untested`.
+2. Check installed `--help`, version and subcommand help, or use an official reference. Supply the exact noninteractive command. Keep `{prompt}`, `{cwd}` and `{model}` as separate arguments. Never grant permissions, paste a key or invoke a shell. Leave version and install arrays empty when no safe commands are documented.
+3. Follow [the adapter guide](docs/adapters.md) and [schema](engine/adapter.schema.json). Only list demonstrated capabilities. For a GUI-only product, record what you checked and why no safe route is available. Do not add a pretend command.
+4. The [fixture suite](tests/test_adapter_fixtures.py) automatically discovers CLI and ACP manifests. Extend [the fake process](tests/fixtures/adapter_cli.py) for a new output shape and assert successful streaming, Stop, nonzero exit, final evidence and literal argument handling. Test the alias and any new transport. Keep paid requests out of automated tests.
+5. Run the commands below. Use `tested-fake` only after the offline fixtures pass. For `tested-live`, verify the requested bytes in a disposable Git worktree, inspect the original checkout and record the version and result. Regenerate the table and open a pull request with your official source, fixture results, limitations and a redacted example.
+
+```powershell
+python scripts/agents.py
+python -m pytest -q tests/test_adapter_fixtures.py tests/test_registry.py
+python scripts/agents.py --check
+```
+
+Test a personal command without recompiling by placing a manifest in the active data folder's `adapters` subfolder and selecting **Rescan PATH**. For that folder leave `install` and `login` empty.
 
 Keep task routing, queueing and reports in Python. Rust owns the process tree,
 terminal, desktop integration and keychain. Preact owns presentation. Update

@@ -35,7 +35,7 @@ For manual verification, run `Get-FileHash .\Orchestrator-Setup.exe -Algorithm S
 
 ## First task
 
-1. Open **Agents**. Check the detected executable path and version. Sign in with the CLI's own tools, then click **Connect / Test**. This sends a real `Reply with exactly: OK` request and may use provider credits.
+1. Open **Agents**. Check the detected executable path and version. Sign in with the CLI's own tools, then click **Connect / Test**. This checks access or sends a short prompt. Provider charges may apply.
 2. Click **Add project** and select a Git repository root with at least one commit. The project view shows the current branch, changes and recent commits.
 3. Send `@codex review the latest commit` in **Chat**, substituting your connected agent. Open the run for its live log, then review **Reports**.
 
@@ -52,13 +52,15 @@ Use **Ctrl+K** for commands, **Enter** to send, **Shift+Enter** for a newline an
 | `Summarise all agent reports from today` | Builds a digest for the local day. **Reports → Summarise all reports** covers all projects. |
 | `Fix the empty state` | Asks you to choose an agent. Optional Smart Mode suggests a task and agent for your approval. |
 
-The built-in router and local digest need no API key. **Settings → Smart Mode** can use a tested API model or Ollama to propose routing and write summaries. The selected conductor receives ambiguous prompts or report excerpts. Hosted agents and conductors have their own pricing, privacy terms and account requirements.
+The built-in router and local digest need no API key. **Settings → Smart Mode** can use a tested API model or Ollama to propose routing and suggest which reports to inspect first. The digest quotes stored reports with their run IDs. The selected conductor receives ambiguous prompts or report excerpts. Hosted agents and conductors have their own pricing, privacy terms and account requirements.
 
 ## Agent support
 
 See the [agent support matrix](docs/agents.md) for official interfaces, authentication, install links and verification status. A simulated test checks the adapter against a fixture. A live test exercises an actual installed tool. Check the entry for your agent before relying on a workflow.
 
-Edit a CLI command under **Settings → Agent commands** or connect a custom executable. **Chat-only API models** return text and cannot edit local files. Use a file-capable coding agent for changes. See the [provider contracts](docs/providers.md) and [usage guide](docs/usage.md).
+Use the [adapter guide](docs/adapters.md) to add a CLI profile, an OpenAI-compatible endpoint, a webhook, or an isolated file proposal model. See [protocols](docs/protocols.md) for MCP and ACP, including the optional local MCP server. [Local verification](docs/verification-0.2.0.md) distinguishes live outcomes from simulated responses.
+
+Edit a CLI command under **Settings → Agent commands** or connect a custom executable. **Chat-only API models** return text and cannot edit local files. Only explicitly configured file proposals and file-capable local tools can write inside an isolated checkout. See the [provider contracts](docs/providers.md) and [usage guide](docs/usage.md).
 
 ## Review and safety
 
@@ -93,7 +95,7 @@ python scripts/checksums.py --check
 python scripts/smoke.py release/Orchestrator-Portable.exe --idle
 ```
 
-The build puts both executables in `release\`. The Tauri shell embeds the Preact UI and supervises the frozen Python 3.12 worker over [stdio JSON-RPC](docs/ipc.md). Development uses bundled Vite assets without a local server. Restart after edits. The runtime display name comes from `productName` in `src-tauri/tauri.conf.json`. See [testing](docs/testing.md), [release instructions](docs/releasing.md) and [measured results](docs/verification.md).
+The build puts both executables in `release\`. The Tauri shell embeds the Preact UI and supervises the frozen Python 3.12 worker over [stdio JSON-RPC](docs/ipc.md). Development uses bundled Vite assets without a local server. Restart after edits. The runtime display name comes from `productName` in `src-tauri/tauri.conf.json`. See [testing](docs/testing.md), [release instructions](docs/releasing.md) and [measured results](docs/verification-0.2.0.md).
 
 ## FAQ
 

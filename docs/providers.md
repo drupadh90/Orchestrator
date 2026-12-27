@@ -23,8 +23,11 @@ blocks. Reasoning can appear before the first message.
 
 - Provide text only. Do not register tools, execute generated commands or
   treat a refusal, incomplete turn or missing text as a successful task.
-- Keep endpoints fixed. Never follow redirects with credentials, put keys in
-  URLs or include request headers or raw error bodies in logs.
+- Built-in providers use fixed endpoints. Custom OpenAI-compatible services
+  bind credentials to the configured destination. Never follow redirects with
+  credentials, put keys in URLs or include request headers or raw error bodies
+  in logs. See [adapter setup](adapters.md) for custom endpoints, opt-in file
+  proposals, webhooks and remote task submission.
 - Hosted providers receive the prompt and any included references or report
   excerpts. Provider retention policies still apply when response state is off.
   Choose an installed local model for offline use. Ollama can also forward

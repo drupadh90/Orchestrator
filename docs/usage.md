@@ -2,7 +2,7 @@
 
 ## First task
 
-1. In **Agents**, check the path and version of an installed CLI. Sign in using the CLI's own tools first. **Connect / Test** sends `Reply with exactly: OK` and can use provider credits. A detected program still needs to pass this check before it can receive tasks. Open the test log if it fails.
+1. In **Agents**, check the path and version of an installed CLI. Sign in using the CLI's own tools first. **Connect / Test** sends `Reply with exactly: OK` for ordinary CLI tools and can use provider credits. See [adapter setup](adapters.md) for installation, T3 registration, protocols and remote access checks. A detected program still needs to pass this check before it can receive tasks. Open the test log if it fails.
 2. Choose **Add project** and select the root of a Git repository with at least one commit. **Projects** shows its branch, local changes and recent commits. Use **Refresh** after making changes outside the app.
 3. Open **Chat**, choose a connected agent and send a small request, such as `@codex explain the latest commit`. Press **Enter** to send or **Shift+Enter** to add a line. Open the run to read its output.
 
@@ -19,7 +19,7 @@
 | `What did Grok report?` | Summarises stored reports for Grok in the selected project. |
 | `Summarise all agent reports from today` | Filters the selected project's reports by the local day. |
 
-The paperclip attaches files and images. The folder button attaches directories. The prompt includes absolute paths, which can disclose private names to a provider. A CLI must have permission to read the referenced files. API models receive text and have no local file tools. A request to treat a path as read-only cannot constrain the permissions of an external program.
+The paperclip attaches files and images. The folder button attaches directories. The prompt includes absolute paths, which can disclose private names to a provider. A CLI must have permission to read the referenced files. Chat-only API models receive text and have no local file tools. An [opt-in proposal profile](adapters.md) can return text files for an isolated Git worktree. A request to treat a path as read-only cannot constrain the permissions of an external program.
 
 Both concurrency settings start at one. In **Settings**, adjust **Concurrent runs** for the whole queue and **Runs per agent** for each agent. Save changes. A run needs a free slot under both limits.
 
@@ -31,7 +31,7 @@ For example, if Claude Code is installed, a custom profile named **Review helper
 
 **Agents → API model** accepts a provider, a distinct agent name and the exact model ID from your provider. Hosted keys go to Windows Credential Manager. A saved key appears masked. Edit the agent to replace or remove it and retest after changes. Ollama needs an existing local service and a model listed by `ollama list`. See [provider contracts](providers.md).
 
-**Settings → Smart Mode** is optional. Select a tested model and save. The conductor receives ambiguous requests, available agent IDs and report excerpts for summaries. Review and edit proposed tasks before sending. Choose **Off · Local rules** to use quick picks and the local digest. Direct requests still use the selected agent's own provider.
+**Settings → Smart Mode** is optional. Select a tested model and save. The conductor receives ambiguous requests, available agent IDs and report excerpts. It may suggest up to three report IDs to review first. Orchestrator quotes the stored text and shows the local digest. Unknown IDs or an invalid response fall back to the digest. Review and edit proposed tasks before sending. Choose **Off · Local rules** to use quick picks and the local digest. Direct requests still use the selected agent's own provider.
 
 ## Reviewing results
 

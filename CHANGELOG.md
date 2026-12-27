@@ -4,6 +4,11 @@ This project follows semantic versioning. Changes are grouped by release.
 
 ## 0.2.0 (unreleased)
 
+- Fixed Git discovery on filesystems where the parent search stops at a mount point. Broken repository markers still fail closed.
+- Validated JSON adapters, background detection with a 15-minute cache, aliases, name suggestions and confirmed install commands.
+- ACP and MCP clients, an opt-in MCP server, compatible chat providers, HTTP streaming, Suparagent and reviewed Copilot and Jules submissions.
+- Report summaries cite stored runs. Smart Mode can prioritize existing IDs. T3 Code project registration requires confirmation.
+- Opt-in model text file proposals use isolated Git worktrees with the same review and merge checks.
 - Stable setup and portable filenames, SHA256 checksums and a PowerShell installer that verifies the download before opening setup.
 - A release notes template, direct download links and an agent support matrix.
 

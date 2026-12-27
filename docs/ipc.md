@@ -5,22 +5,25 @@ The main webview calls Tauri `invoke("rpc", {method, params})`. Rust accepts onl
 ```json
 {"jsonrpc":"2.0","id":0,"method":"hello","params":{}}
 {"jsonrpc":"2.0","id":0,"result":{"protocol":1}}
-{"jsonrpc":"2.0","id":1,"method":"bootstrap","params":{"rescan":false}}
-{"jsonrpc":"2.0","id":2,"error":{"code":-32000,"message":"Choose a limit from 1 to 16"}}
+{"jsonrpc":"2.0","id":1,"method":"prepare","params":{}}
+{"jsonrpc":"2.0","id":2,"method":"bootstrap","params":{"rescan":false}}
+{"jsonrpc":"2.0","id":3,"error":{"code":-32000,"message":"Choose a limit from 1 to 16"}}
 ```
 
-Numeric ids increase per shell session. Each response has exactly one of result or error. Rust resolves result or rejects with the error message. Notifications have method and object params with no id. The shell retires the worker after 60 seconds without outstanding requests or busy work. A disconnect rejects outstanding requests. The webview receives stats events with app and per-run private working sets in MiB, measured on activity.
+Numeric ids increase per shell session. Each response has exactly one of result or error. Rust resolves result or rejects with the error message. Notifications have method and object params with no id. The shell retires the worker after 60 seconds without outstanding requests or busy work, unless it is serving an authorized MCP session. A disconnect rejects outstanding requests. The webview receives stats events with app and per-run private working sets in MiB, measured on activity.
 
 | Method | Params | Returns |
 | --- | --- | --- |
 | hello (internal) | {} | protocol 1 |
 | bootstrap | rescan? boolean | agents, projects, runs, reports, settings |
-| prepare (internal) | {} | true once the first PATH scan is cached |
+| prepare (internal) | {} | true when the worker is ready. The first bootstrap schedules detection in the background |
 | settings.save | any of concurrency, perAgent (1–16), theme (dark or light), project (registered path), conductor (model id or empty string) | effective settings |
 | agent.save | id? for edit, name, template, env? as a string map, or type api with name, provider and model | agent with connected reset |
-| agent.test | id | run for the fixed connection prompt |
+| agent.test | id, approvedRegistration matching the reviewed registration command when required | run for a short prompt, an access check, or MCP discovery |
+| agent.plan | id | trusted package command, executable, source URL and one-use token |
+| agent.install | id, token, confirmed true | queued, stoppable PTY installation after native confirmation |
 | project.add | path | project including Git state and recent commit subjects |
-| chat | prompt, project, refs array, optional agent, confirmInPlace | pick, propose, confirm, runs or summary result with text |
+| chat | prompt, project, refs array, optional agent, confirmInPlace, remoteToken | pick, propose, confirm, remote, runs or summary result with text |
 | settings.location | path to an empty directory or previous workspace | selected workspace settings |
 | config.export | path to a new JSON file | null |
 | config.import | path to a trusted JSON file, confirmed true | null |
@@ -53,6 +56,6 @@ Worker notifications are never accepted as public webview methods. The shell log
 
 ## Native-only commands
 
-The frontend calls `store_key` with id, provider and key. Only `has_key` and `remove_key` are exposed for managing an existing entry by id and provider. No frontend command retrieves a stored key. The worker requests credentials on demand for a queued model call or conductor request. Ollama skips key lookup. An ambiguous Smart Mode suggestion carries agent and task. The user must submit a new addressed chat request to execute it.
+The frontend calls `store_key` with id, provider and key. Only `has_key` and `remove_key` are exposed for managing an existing entry by id and provider. No frontend command retrieves a stored key. The worker requests credentials on demand for a queued model call or conductor request. Keyless loopback providers skip key lookup. For configurable endpoints use the returned credentialId in place of id. It binds the vault account to the provider, agent and destination. An ambiguous Smart Mode suggestion carries agent and task. The user must submit a new addressed chat request to execute it.
 
 `open_link` accepts an HTTPS URL. Tauri's dialog plugin selects local files or folders. `check_update` accepts no arguments and returns a newer version or null on a configured channel. `install_update` accepts no arguments and uses the version, URL and signature pinned by that check. A missing channel or signature produces an error.

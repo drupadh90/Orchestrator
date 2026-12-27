@@ -1,6 +1,6 @@
 # Windows releases
 
-The [release workflow](../.github/workflows/release.yml) runs when a tag matching `v*` reaches GitHub. Publishing is automatic once the checks pass. Keep tag creation restricted to maintainers.
+The [release workflow](../.github/workflows/release.yml) runs when a tag matching `v*` reaches GitHub. Publishing is automatic once both the Ubuntu Python checks and the Windows build and tests pass. Keep tag creation restricted to maintainers.
 
 ## Before tagging
 
@@ -12,6 +12,7 @@ The [release workflow](../.github/workflows/release.yml) runs when a tag matchin
 npm ci
 python -m pip install -r requirements-build.txt
 python -m pytest -q
+python scripts/agents.py --check
 npm test
 npm run package
 cargo test --locked --manifest-path src-tauri/Cargo.toml
