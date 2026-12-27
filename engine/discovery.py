@@ -104,6 +104,9 @@ class Discovery:
         connected = self.get("connected", {})
         result = []
         for key, row in rows.items():
+            profile = self.manifests.get(key, {})
+            if profile.get("register") and row.get("template") == profile["template"]:
+                row = dict(row, register=profile["register"], remoteAction=True)
             if row.get("type") == "api":
                 from engine.remote import enrich
                 row = enrich(row)

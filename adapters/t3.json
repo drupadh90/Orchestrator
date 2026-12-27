@@ -14,6 +14,7 @@
   "installUrl": "https://github.com/pingdotgg/t3code/releases",
   "install": [],
   "auth": "own-login",
+  "register": "t3 project add {cwd}",
   "template": "t3 thread start --wait {cwd} {prompt}",
   "stream": "plain",
   "extract": "terminal-tail",
@@ -27,5 +28,5 @@
   "source": "https://github.com/pingdotgg/t3code/blob/main/docs/user/outside-agents.md",
   "checked": "2026-12-27",
   "status": "tested-fake",
-  "notes": "Local t3 0.1.16 thread start help verified. Requires a running T3 server and an exact project registration for the isolated directory. Set its default to local execution. Stop ends the waiting client only. Check the server thread before reviewing or discarding changes."
+  "notes": "Local t3 0.1.16 project add and thread start help verified. Requires a running T3 server with local execution. On confirmation, registers each new check or task folder as a persistent project. Manage those projects in T3. Stop ends the waiting client only. Check the server thread before reviewing or discarding changes."
 }

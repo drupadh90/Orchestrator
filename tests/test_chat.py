@@ -74,3 +74,20 @@ def test_per_agent_and_global_limits(chat, repo):
     assert [first["status"], second["status"], third["status"]] == ["running", "queued", "running"]
     svc.call("run.stop", {"id": second["id"]})
     assert svc.run(second["id"])["status"] == "stopped"
+
+
+@pytest.mark.parametrize("outcome", [{"code": 1}, {"code": 0, "stopped": True}])
+def test_registration_requires_review_and_never_starts_after_failure(chat, repo, monkeypatch, outcome):
+    svc, events = chat
+    path = svc.project_add(str(repo))["path"]
+    svc.put("connected", {"t3": True})
+    monkeypatch.setattr("engine.agents.argv", lambda *args, **kwargs: [sys.executable, "fake.py"])
+    args = dict(project=path, prompt="@all summarize")
+    review = svc.chat(args)
+    assert review["kind"] == "remote" and "t3 project add" in review["text"]
+    assert not svc.list_runs()
+    run, = svc.chat(dict(args, remoteToken=review["token"]))["runs"]
+    assert run["registering"] and run["cwd"] != path
+    svc.call("pty.exit", dict(id=run["id"], **outcome))
+    assert len([1 for name, _ in events if name == "pty.start"]) == 1
+    assert svc.get_report(run["id"])["status"] == ("stopped" if outcome.get("stopped") else "failed")

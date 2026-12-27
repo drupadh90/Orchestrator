@@ -20,6 +20,7 @@ export type Agent = {
   kind?: string
   fileProposal?: boolean
   credentialId?: string
+  register?: string
   remoteAction?: boolean
   install?: string[]
   template: string

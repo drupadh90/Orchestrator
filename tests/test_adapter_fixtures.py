@@ -100,8 +100,16 @@ def expected(item, workspace, log=None):
 
 def cli_task(worker, events, item, prefix, cwd, case):
     run = worker.create_run(item["id"], PROMPT, project=str(cwd))
+    if item.get("register"):
+        worker.store(dict(run, approvedRegistration=item["register"]))
     worker.dispatch()
     assert worker.run(run["id"])["status"] == "running"
+    if item.get("register"):
+        step = next(data for event, data in reversed(events) if event == "pty.start")
+        assert step["argv"] == prefix + ["project", "add", str(cwd)]
+        subprocess.run(step["argv"], cwd=cwd, input=b"continue\n", check=True, timeout=10,
+                       env=dict(os.environ, ORCH_FIXTURE_CASE="registration"))
+        worker.call("pty.exit", {"id": run["id"], "code": 0})
     spec = next(data for event, data in reversed(events) if event == "pty.start")
     assert spec["id"] == run["id"] and spec["cwd"] == str(cwd)
     log = Path(spec["log"])
@@ -196,8 +204,14 @@ def test_offline_adapter_contract(adapter, tmp_path, monkeypatch):
         if item["extract"] == "terminal-tail":
             for reply, connected in (("Reading project\nOK\n", True), ("OK\nlogin required", False),
                                      ("not OK", False)):
-                run = worker.call("agent.test", {"id": item["id"]})
+                if item.get("register"):
+                    with pytest.raises(ValueError, match="Confirm registration"):
+                        worker.call("agent.test", {"id": item["id"]})
+                run = worker.call("agent.test", {"id": item["id"], "approvedRegistration": item.get("register")})
                 assert run["status"] == "running"
+                if item.get("register"):
+                    assert run["registering"]
+                    worker.call("pty.exit", {"id": run["id"], "code": 0})
                 worker.log(run).write_text(reply, encoding="utf-8")
                 worker.call("pty.exit", {"id": run["id"], "code": 0})
                 assert worker.agent(item["id"])["connected"] is connected

@@ -22,10 +22,9 @@ def test_aliases_route_and_unknowns_suggest_ids(tmp_path):
     svc.save_model(dict(name="Planner", provider="deepseek", model="example"))
     catalog = svc.catalog()
     for row in catalog:
-        for name in [row["id"], *row.get("aliases", [])]:
-            assert route("@" + name + " help", catalog)["agent"] == row["id"]
-            assert route("tell " + name + " to help", catalog)["agent"] == row["id"]
-            assert route("ask " + name + " help", catalog)["agent"] == row["id"]
+        for name in [row["id"], row["name"], *row.get("aliases", [])]:
+            for command in ("@" + name + " help", "tell " + name + " to help", "ask " + name + " help"):
+                assert route(command, catalog) == {"kind": "task", "agent": row["id"], "task": "help"}
     assert route("@deepseek help", catalog)["agent"] == "planner"
     with pytest.raises(ValueError, match="@codex"):
         route("@codx help", catalog)
@@ -90,6 +89,7 @@ def example():
     {"template": "example --dangerously-skip-permissions {prompt}"}, {"aliases": 1},
     {"template": "example --api-key test-secret {prompt}"}, {"kind": "broken"},
     {"template": "example {model} {prompt}"}, {"checked": "yesterday"}, {"source": "http://invalid"},
+    {"register": "example project add {cwd}"},
     {"login": ["example", "login"]}, {"capabilities": ["unrecognized"]},
 ])
 def test_invalid_user_profile_produces_one_error(tmp_path, changes):

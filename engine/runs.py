@@ -148,7 +148,19 @@ class Runs:
             run["cwd"] = run["project"]
         else:
             run.update(projects.isolate(self.root, run))
+        if agent.get("register"):
+            if agent["register"] != run.get("approvedRegistration"):
+                raise ValueError("Confirm project registration before running this agent")
+            cmd = agents.argv(agent["register"], "register", run["cwd"], protocol=True)
+            run["registering"] = True
+            self.store(run)
+            return self.emit("pty.start", dict(id=run["id"], argv=cmd, cwd=run["cwd"],
+                env=agent["env"] | agents.launch_env(cmd), log=str(log.with_suffix(".register"))))
         self.store(run)
+        return self.start_agent(run, agent)
+
+    def start_agent(self, run, agent):
+        log = self.log(run)
         prompt = run["task"]
         if run["refs"]:
             prompt += "\n\nRead-only reference paths:\n" + "\n".join(run["refs"])
@@ -239,7 +251,13 @@ class Runs:
         if method == "agent.test":
             if p["id"].startswith("!"):
                 raise ValueError("Correct the invalid manifest and rescan")
+            registration = self.agent(p["id"]).get("register")
+            if registration and registration != p.get("approvedRegistration"):
+                raise ValueError("Confirm registration of the test directory first")
             run = self.create_run(p["id"])
+            if registration:
+                run["approvedRegistration"] = registration
+                self.store(run)
             self.dispatch()
             return self.run(run["id"])
         run = self.run(p["id"])
@@ -254,5 +272,15 @@ class Runs:
                 self.finish(run, {"stopped": True})
                 self.dispatch()
         if method == "pty.exit" and run["status"] == "running":
+            if run.pop("registering", False):
+                self.store(run)
+                if p.get("code") == 0 and not p.get("stopped") and not p.get("error"):
+                    try:
+                        return self.start_agent(run, self.agent(run["agent"]))
+                    except (OSError, ValueError, RuntimeError) as exc:
+                        p = dict(code=1, error=str(exc))
+                elif not p.get("stopped"):
+                    detail = tail(self.log(run).with_suffix(".register"))[-1000:]
+                    p = dict(code=1, error="Project registration failed. " + (p.get("error") or detail))
             self.finish(run, p)
             self.dispatch()

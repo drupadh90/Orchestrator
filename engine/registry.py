@@ -54,7 +54,7 @@ def validate(item, user=False):
             raise ValueError("An endpoint is required")
         if SENSITIVE.search(json.dumps(item, ensure_ascii=False)):
             raise ValueError("Never put credentials in an adapter file")
-        if item["install"] or item.get("login"):
+        if item["install"] or item.get("login") or item.get("register"):
             raise ValueError("Only bundled manifests may run installers or authentication checks")
         if item["version"] and item["version"] != [item["detect"], "--version"]:
             raise ValueError("Only --version may run automatically")
@@ -65,6 +65,11 @@ def validate(item, user=False):
         if parts[0] != item["detect"] or any(v and v[0] != parts[0] for v in
                                             (item["version"], item.get("login"))):
             raise ValueError("Detection, probes and launch must use the same executable")
+        if item.get("register"):
+            registration = command(item["register"], protocol=True)
+            if (user or kind != "cli" or registration[0] != parts[0]
+                    or registration.count("{cwd}") != 1 or "{model}" in registration):
+                raise ValueError("Only reviewed CLI profiles can register the run directory")
         if "{model}" in parts and not item.get("model"):
             raise ValueError("Supply model for {model}")
         if item["extract"] == "json-field" and not item.get("field"):

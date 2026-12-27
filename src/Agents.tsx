@@ -20,12 +20,15 @@ export function Agents({ agents, runs, show, edit, scanning, scan, addProject, c
   const [testing, setTesting] = useState('')
   async function test(id: string) {
     const target = agents.find(item => item.id === id)
-    if (target?.remoteAction && !await confirm('Test ' + target.name + ' at ' + target.model +
+    if (target?.register && !await confirm(target.register +
+      '\n\nRegister a new test directory as a persistent project in ' + target.name +
+      ' and start a test thread? Manage the project in that app afterwards.', { kind: 'warning' })) return
+    if (target?.remoteAction && !target.register && !await confirm('Test ' + target.name + ' at ' + target.model +
       '? Webhook tests can perform external actions. Only continue if you trust the service.', { kind: 'warning' })) return
     setTesting(id)
     setError('')
     try {
-      show(await call<Run>('agent.test', { id }))
+      show(await call<Run>('agent.test', { id, approvedRegistration: target?.register }))
     } catch (e) {
       setError(message(e))
     } finally {

@@ -100,7 +100,8 @@ class Chat:
             return dict(kind="confirm", text=f"{path} is not a Git repository. Agents will edit this folder directly. Changes cannot be separately reviewed or undone here. Run in place?")
         if not project["git"] and len(keys) > 1:
             raise ValueError("In-place tasks require a single agent. Use a Git repository to compare versions.")
-        external = [(a["id"], a["provider"], a["model"]) for a in catalog
+        external = [(a["id"], "persistent project", a["register"] + " before starting a thread")
+                    if a.get("register") else (a["id"], a["provider"], a["model"]) for a in catalog
                     if a["id"] in keys and a.get("remoteAction")]
         if external:
             ticket, self._remote_review = self._remote_review, None
@@ -121,6 +122,8 @@ class Chat:
             for key in keys:
                 run = self.create_run(key, task, path, group, refs)
                 run.update(baseline)
+                if self.agent(key).get("register"):
+                    run["approvedRegistration"] = self.agent(key)["register"]
                 run["inPlace"] = not project["git"]
                 self.store(run)
                 created.append(run["id"])
