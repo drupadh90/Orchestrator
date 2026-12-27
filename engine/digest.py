@@ -101,7 +101,8 @@ def _group(rows):
             details += " · " + ("unique to this run — " if shared else "") + scope
         if stat := row.get("stat", "").strip():
             details += " · " + _line(stat.splitlines()[-1], 135)
-        yield f"• {name} · {status} · {row['duration']:.1f}s · {details}"
+        citation = f" [{row['id']}]" if row.get("id") else ""
+        yield f"• {name} · {status} · {row['duration']:.1f}s{citation} · {details}"
         yield "  " + _line(row["summary"], 260)
         yield "  " + (_line(row["tests"], 200) or "No test results captured.")
         if (row["status"] == "succeeded" and row["files"] and

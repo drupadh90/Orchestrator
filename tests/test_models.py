@@ -43,7 +43,17 @@ def test_interactive_conductor_no_secrets(smart, monkeypatch):
     engine.set_report(dict(row, test=False))
     future = engine.call("reports.summary", {})
     unlock()
-    assert future.result() == "model summary"
+    assert future.result() == engine.summary({})  # ungrounded prose is discarded
+    assert f"[{run['id']}]" in future.result()
+    for ids in (["invented"], [run["id"], run["id"]], [run["id"]]):
+        monkeypatch.setattr(providers, "generate", lambda *args: json.dumps(ids))
+        future = engine.call("reports.summary", {})
+        unlock()
+        if ids == [run["id"]]:
+            assert future.result().startswith(f"Suggested review order\n@advisor [{run['id']}]")
+            assert future.result().endswith(engine.summary({}))
+        else:
+            assert future.result() == engine.summary({})
     assert "test-secret-code" not in json.dumps(events)
     assert "test-secret-code" not in "\n".join(engine.db.iterdump())
     assert engine.log(run).read_text() == "OK"
