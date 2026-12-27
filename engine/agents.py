@@ -236,4 +236,3 @@ def install_command(m):
     if not path:
         raise ValueError(f"Install {args[0]} first. See {m['installUrl']}")
     return launch_path(path) + args[1:]
-
