@@ -217,7 +217,11 @@ class Runs:
             self.discover()
         elif run["test"]:
             expected = "Suparagent thread access verified" if run.get("provider") == "suparagent" else "OK"
-            if status == "succeeded" and output.strip() != expected:
+            reply = output.strip()
+            if spec.get("extract") == "terminal-tail" and reply:
+                # CLI progress and banners may precede the exact final reply.
+                reply = reply.splitlines()[-1].strip()
+            if status == "succeeded" and reply != expected:
                 status = "failed"
                 error = "Expected exactly OK. Received " + (output[-2000:] or "no output")
             self.put("connected", self.get("connected", {}) | {run["agent"]: status == "succeeded"})

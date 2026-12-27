@@ -174,7 +174,9 @@ def _check(path, args):
     # Arguments here are fixed version/login probes, never prompts or user data.
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         proc = subprocess.run(
-            [path, *args], timeout=8, stdin=subprocess.DEVNULL,
+            # Some Node-based clients load the entire CLI just to show a
+            # version. These bounded probes run outside workspace startup.
+            [path, *args], timeout=20, stdin=subprocess.DEVNULL,
             stdout=out, stderr=err, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         out.seek(0)

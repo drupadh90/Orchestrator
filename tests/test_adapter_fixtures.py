@@ -162,6 +162,9 @@ def acp_task(worker, events, inbox, item, prefix, cwd, case, monkeypatch):
     assert output["text"] == ("working" if case == "stop" else "Read sample\n")
     if case == "stop":
         worker.call("run.stop", {"id": run["id"]})
+        # The peer can still write before the main thread receives completion.
+        assert worker.run(run["id"])["status"] == "running"
+        assert run["id"] in worker.requests
     inbox.get(timeout=15)()
     assert json.loads((cwd / "received.json").read_text()) == args
     report = worker.get_report(run["id"])
@@ -190,6 +193,14 @@ def test_offline_adapter_contract(adapter, tmp_path, monkeypatch):
         inbox.get(timeout=10)()
         assert worker.agent(item["id"])["status"] == "detected"
         assert worker.manifests[item["id"]] == item
+        if item["extract"] == "terminal-tail":
+            for reply, connected in (("Reading project\nOK\n", True), ("OK\nlogin required", False),
+                                     ("not OK", False)):
+                run = worker.call("agent.test", {"id": item["id"]})
+                assert run["status"] == "running"
+                worker.log(run).write_text(reply, encoding="utf-8")
+                worker.call("pty.exit", {"id": run["id"], "code": 0})
+                assert worker.agent(item["id"])["connected"] is connected
         for case in ("success", "fail", "stop"):
             if item["kind"] == "acp":
                 output = Queue()
