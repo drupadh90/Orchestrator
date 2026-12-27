@@ -105,7 +105,7 @@ The build puts both executables in `release\`. The Tauri shell embeds the Preact
 
 **Why is an agent missing?** Check its PATH entry, restart the app if PATH changed and click **Rescan PATH**. For other tools, use **Custom agent** with a direct executable, a separate `{prompt}` argument and optionally `{cwd}`.
 
-**How are updates delivered?** A configured build checks for signed releases on request. You review the version before download and installation. Builds without an update signing key and feed use manual downloads.
+**How are updates delivered?** Open **Settings → View releases** to review versions and download a verified installer manually.
 
 ## Roadmap
 

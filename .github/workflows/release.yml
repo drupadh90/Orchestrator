@@ -42,24 +42,11 @@ jobs:
           architecture: x64
 
       - name: Check tag and package versions
-        env:
-          PUBLIC_KEY: ${{ secrets.ORCHESTRATOR_UPDATE_PUBKEY }}
-          HAS_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
-          HAS_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD != '' }}
         run: |
           $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
           $rustVersion = python -c "import tomllib; print(tomllib.load(open('src-tauri/Cargo.toml','rb'))['package']['version'])"
           if ($env:GITHUB_REF_NAME -cne "v$version" -or $version -cne $rustVersion) {
             throw 'Tag, package.json and Cargo.toml must specify the same version.'
-          }
-          "APP_VERSION=$version" >> $env:GITHUB_ENV
-          $public = -not [string]::IsNullOrWhiteSpace($env:PUBLIC_KEY)
-          if ($public -ne [bool]::Parse($env:HAS_PRIVATE_KEY) -or $public -ne [bool]::Parse($env:HAS_PASSWORD)) {
-            throw 'Configure all three updater secrets or leave all three unset.'
-          }
-          if ($public) {
-            "ORCHESTRATOR_UPDATE_URL=$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/latest/download/latest.json" >> $env:GITHUB_ENV
-            "SIGN_UPDATES=true" >> $env:GITHUB_ENV
           }
 
       - name: Install locked dependencies
@@ -78,8 +65,6 @@ jobs:
           npm test
 
       - name: Build installer and portable executable, then test the native shell
-        env:
-          ORCHESTRATOR_UPDATE_PUBKEY: ${{ secrets.ORCHESTRATOR_UPDATE_PUBKEY }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           npm run package
@@ -112,32 +97,6 @@ jobs:
           if (!$setup.Length -or !$portable.Length) { throw 'Missing Windows executable.' }
           python scripts/smoke.py $portable.FullName
 
-      - name: Sign the exact installer and generate the updater feed
-        if: env.SIGN_UPDATES == 'true'
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          $setup = Get-Item -LiteralPath 'release/Orchestrator-Setup.exe'
-          & .\node_modules\.bin\tauri.cmd signer sign --app-version $env:APP_VERSION $setup.FullName
-          $signature = (Get-Content -LiteralPath "$($setup.FullName).sig" -Raw).Trim()
-          $decoded = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($signature))
-          $fields = $decoded -split "[\t\r\n]"
-          if ($fields -cnotcontains "version:$env:APP_VERSION") { throw 'Missing signed version.' }
-          $asset = [uri]::EscapeDataString($setup.Name)
-          $feed = @{
-            version = $env:APP_VERSION
-            pub_date = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
-            platforms = @{
-              'windows-x86_64' = @{
-                signature = $signature
-                url = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/$asset"
-              }
-            }
-          }
-          $feed | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8NoBOM release/latest.json
-
       - name: Generate SHA256SUMS.txt and stage the release notes
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -169,9 +128,6 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $assets = @('release/Orchestrator-Setup.exe', 'release/Orchestrator-Portable.exe', 'release/SHA256SUMS.txt')
-          if (Test-Path -LiteralPath 'release/latest.json') {
-            $assets += @('release/latest.json', 'release/Orchestrator-Setup.exe.sig')
-          }
           foreach ($path in $assets) {
             if (!(Get-Item -LiteralPath $path).Length) { throw "Missing or empty asset $path" }
           }

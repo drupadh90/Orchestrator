@@ -1,7 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod bridge;
 mod supervisor;
-mod updates;
 mod vault;
 
 use bridge::Bridge;
@@ -22,6 +21,9 @@ async fn rpc(
     if !matches!(
         method.as_str(),
         "bootstrap"
+            | "brain.manage"
+            | "brain.forget"
+            | "goal.control"
             | "settings.save"
             | "settings.location"
             | "config.import"
@@ -87,12 +89,9 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             rpc,
             open_link,
-            updates::check_update,
-            updates::install_update,
             vault::store_key,
             vault::has_key,
             vault::remove_key

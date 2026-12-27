@@ -66,4 +66,4 @@ This minimal configuration changes the theme and queue limits without adding age
 }
 ```
 
-**Check for updates** is user-initiated. A build without a signed update channel reports that limitation. For configured channels, review the offered version before choosing **Install update**.
+**View releases** opens the GitHub release page. Verify the installer against the published checksum before running it.

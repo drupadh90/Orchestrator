@@ -23,7 +23,7 @@ Staging the frontend and frozen worker first supplies the assets, target-specifi
 | --- | --- |
 | pytest | Uses fake CLI scripts, simulated provider responses and temporary local Git repositories. The push fixture uses a disposable local bare remote. These tests do not establish provider authentication or server availability. |
 | Vitest | Checks frontend logic, including IPC arguments, terminal bounds, review decisions and command navigation. It does not drive native dialogs or prove visual layout. |
-| Cargo tests | Exercise the Rust bridge, process accounting, PTY output, descendant cancellation, key validation and updater configuration. They do not install an update. |
+| Cargo tests | Exercise the Rust bridge, process accounting, PTY output, descendant cancellation, and key validation. |
 
 The optional Windows keychain test writes and removes a unique disposable credential under the current login. It does not require a real API key.
 
@@ -80,4 +80,4 @@ Inspect **connection.status** and the diagnostic run log. This checks a short co
 2. Follow the [usage guide](usage.md) in a disposable Git project. Check keyboard navigation, attachment paths, project switching, Stop and tray restoration. Test both themes and resize to the minimum window.
 3. With two authorised tools, submit one comparison task. Verify separate branches, an unchanged original checkout, the approvals shown in **Review diff** and **Compare**, and rejection after a post-review edit. Use only a disposable local remote for push testing.
 4. Export settings to a new file, inspect it for secrets, then import into a separate test workspace. Verify that environment values and keys were excluded, imported connections need a test and Smart Mode is off.
-5. Check the update message on an unconfigured build. A signed update requires a separately configured release feed and verification key. Record which scenarios ran, the build version, machine state, measurements and any skipped checks.
+5. Confirm **View releases** opens the project’s latest release and does not begin an installation.

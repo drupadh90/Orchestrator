@@ -14,10 +14,7 @@ const actions = {
     title: 'Switch data folder',
     body: 'This opens a separate workspace. Existing projects, settings and reports stay in the current folder. No files will move. Choose only a folder you trust.'
   },
-  update: {
-    title: 'Install update',
-    body: 'The app will download and verify the update. Save your work first. Installation may close the app.'
-  },
+
 }
 type Confirm = { action: keyof typeof actions, value: string }
 
@@ -59,11 +56,7 @@ export function Preferences({ settings, commit, agents, editAgent, brand, versio
       await call('config.export', { path })
       return 'Exported to ' + path
     }
-    if (action === 'update') {
-      const latest = await invoke<string | null>('check_update')
-      if (!latest) return 'You have the latest version.'
-      setConfirm({ action, value: brand + ' ' + latest })
-    } else {
+    {
       const path = await open(action === 'location'
         ? { directory: true, multiple: false, title: 'Choose workspace data folder' }
         : { filters, multiple: false, title: 'Choose configuration to import' })
@@ -74,10 +67,6 @@ export function Preferences({ settings, commit, agents, editAgent, brand, versio
 
   async function apply({ action, value: path }: Confirm) {
     setConfirm(undefined)
-    if (action === 'update') {
-      await invoke('install_update')
-      return 'Update installed. Restart the app to complete setup.'
-    }
     if (action === 'location') {
       const next = await call<Settings>('settings.location', { path })
       commit(next)
@@ -175,13 +164,16 @@ export function Preferences({ settings, commit, agents, editAgent, brand, versio
           </div>
         </div>
         <div class="setting">
-          <div><h3>{brand} {version}</h3><p>Check for a signed release on request.</p></div>
+          <div><h3>{brand} {version}</h3><p>Download updates from GitHub Releases.</p></div>
           <button type="button" class="button small" disabled={activeRuns}
-            onClick={() => perform(() => prepare('update'))}>Check for updates</button>
+            onClick={() => perform(async () => {
+              await invoke('open_link', { url: 'https://github.com/drupadh90/Orchestrator/releases/latest' })
+              return ''
+            })}>View releases</button>
         </div>
       </fieldset>
       {changed && <p class="mt-3">Save your settings to use these controls.</p>}
-      {activeRuns && <p class="mt-3">Finish or stop all runs before switching folders, importing or installing an update.</p>}
+      {activeRuns && <p class="mt-3">Finish or stop all runs before switching folders, importing settings.</p>}
       {status && <p class="mt-3 break-all" role="status">{status}</p>}
       {taskError && <div class="mt-3"><Notice text={taskError} dismiss={() => setTaskError('')} /></div>}
       {confirm && <Modal title={actions[confirm.action].title + '?'} close={() => setConfirm(undefined)}>

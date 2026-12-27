@@ -58,4 +58,4 @@ Worker notifications are never accepted as public webview methods. The shell log
 
 The frontend calls `store_key` with id, provider and key. Only `has_key` and `remove_key` are exposed for managing an existing entry by id and provider. No frontend command retrieves a stored key. The worker requests credentials on demand for a queued model call or conductor request. Keyless loopback providers skip key lookup. For configurable endpoints use the returned credentialId in place of id. It binds the vault account to the provider, agent and destination. An ambiguous Smart Mode suggestion carries agent and task. The user must submit a new addressed chat request to execute it.
 
-`open_link` accepts an HTTPS URL. Tauri's dialog plugin selects local files or folders. `check_update` accepts no arguments and returns a newer version or null on a configured channel. `install_update` accepts no arguments and uses the version, URL and signature pinned by that check. A missing channel or signature produces an error.
+`open_link` accepts an HTTPS URL, including the GitHub releases page. The dialog plugin handles local file and folder selection.
