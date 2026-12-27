@@ -50,6 +50,8 @@ def validate(item, user=False):
         return
     if user:
         from engine.config import SENSITIVE
+        if item["kind"] in ("api", "http") and not item.get("endpoint"):
+            raise ValueError("An endpoint is required")
         if SENSITIVE.search(json.dumps(item, ensure_ascii=False)):
             raise ValueError("Never put credentials in an adapter file")
         if item["install"] or item.get("login"):
@@ -76,8 +78,8 @@ def validate(item, user=False):
         manifest_record(item)
         if kind == "api" and not item.get("model"):
             raise ValueError("Supply a chat model")
-        if "edit-files" in item["capabilities"]:
-            raise ValueError("Remote endpoints have no local editing tools")
+        if kind != "api" and "edit-files" in item["capabilities"]:
+            raise ValueError("Remote tools have no local editing tools")
 
 
 def builtins():
@@ -103,6 +105,8 @@ def load(folder, user=False, reserved=()):
             if len(data) > 65536:
                 raise ValueError("Manifest exceeds 64 KiB")
             item = json.loads(data.decode("utf-8-sig"))
+            # Reject lone surrogates and NaN before they reach SQLite or a JSON-RPC reply.
+            json.dumps(item, ensure_ascii=False, allow_nan=False).encode("utf-8")
             validate(item, user)
             key = item["id"]
             if key in records or key in reserved:

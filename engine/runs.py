@@ -112,11 +112,13 @@ class Runs:
         return self.root / "logs" / (run["id"] + ".log")
 
     def create_run(self, key, task=TEST, project="", group=None, refs=None):
-        self.agent(key)
+        agent = self.agent(key)
         rid = uuid.uuid4().hex[:12]
         run = dict(id=rid, agent=key, task=task, taskId=group or rid, project=project,
                    cwd="", branch="", started=None, finished=None, status="queued",
                    error="", test=not project, refs=refs or [])
+        if agent.get("provider"):
+            run["provider"] = agent["provider"]
         self.store(run)
         return run
 
@@ -214,7 +216,7 @@ class Runs:
             self.scan_id = None
             self.discover()
         elif run["test"]:
-            expected = "Suparagent thread access verified" if self.agent(run["agent"]).get("provider") == "suparagent" else "OK"
+            expected = "Suparagent thread access verified" if run.get("provider") == "suparagent" else "OK"
             if status == "succeeded" and output.strip() != expected:
                 status = "failed"
                 error = "Expected exactly OK. Received " + (output[-2000:] or "no output")
@@ -231,6 +233,8 @@ class Runs:
         if method == "agent.save":
             return self.save_agent(p)
         if method == "agent.test":
+            if p["id"].startswith("!"):
+                raise ValueError("Correct the invalid manifest and rescan")
             run = self.create_run(p["id"])
             self.dispatch()
             return self.run(run["id"])

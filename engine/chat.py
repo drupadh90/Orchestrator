@@ -94,6 +94,8 @@ class Chat:
         project = projects.info(path)
         if project["error"]:
             raise ValueError(project["error"])
+        if not project["git"] and any(a.get("fileProposal") for a in catalog if a["id"] in keys):
+            raise ValueError("Model file proposals require an isolated Git worktree")
         if not project["git"] and p.get("confirmInPlace") is not True:
             return dict(kind="confirm", text=f"{path} is not a Git repository. Agents will edit this folder directly. Changes cannot be separately reviewed or undone here. Run in place?")
         if not project["git"] and len(keys) > 1:

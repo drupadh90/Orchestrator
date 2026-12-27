@@ -38,6 +38,8 @@ class Discovery:
 
     def discover(self, refresh=False):
         if refresh:
+            if self.list_runs(active=True):
+                raise ValueError("Finish or stop active runs before reloading manifests")
             self.load_adapters()
         cache = self.get("catalogV2", {})
         rows = cache.get("rows") if cache.get("revision") == self.catalog_revision else None
@@ -90,6 +92,10 @@ class Discovery:
         for key, override in self.get("agents", {}).items():
             if override.get("type", "cli") == "cli" and key not in rows:
                 continue
+            if override.get("type", "cli") == "cli" and override.get("template") != rows[key].get("template"):
+                path = agents.resolve(override["template"])
+                rows[key].update(path=path, status="detected" if path else "not installed",
+                                 version=None, error=None, install=[])
             rows[key] = rows.get(key, {}) | override
         for i, message in enumerate(self.adapter_errors):
             key = f"!invalid-{i}"
@@ -108,7 +114,8 @@ class Discovery:
     def installation(self, method, params):
         key = params["id"]
         item = agents.BUILTINS.get(key)
-        if not item or self.agent(key).get("path") or not item["install"]:
+        if (not item or self.agent(key)["status"] != "not installed" or not item["install"]
+                or agents.locate(item["detect"])):
             raise ValueError("No unattended install command is available. Use the official instructions.")
         cmd = agents.install_command(item)
         if method == "agent.plan":

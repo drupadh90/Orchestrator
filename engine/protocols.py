@@ -346,6 +346,9 @@ def call_mcp(rpc, prompt, cwd, options, emit):
         selected = next(iter(names))
     if selected not in names:
         raise ValueError("Set tool to an available MCP tool. Choices: " + ", ".join(sorted(names)[:12]))
+    if options.get("discoverOnly"):
+        # Tools can have side effects and need not accept an "OK" prompt.
+        return "OK"
     args = _arguments(options.get("arguments", {"prompt": "{prompt}"}), prompt, cwd)
     result = rpc("tools/call", {"name": selected, "arguments": args,
                                 "_meta": {**metadata, "progressToken": "run"}})

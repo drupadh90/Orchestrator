@@ -155,7 +155,8 @@ class Models:
         def worker():
             output, error = "", ""
             try:
-                output = execute(spec["kind"], argv, run["cwd"], prompt, spec, cancel, self.stream(run, cancel))
+                options = dict(spec, discoverOnly=run["test"])
+                output = execute(spec["kind"], argv, run["cwd"], prompt, options, cancel, self.stream(run, cancel))
             except (ValueError, OSError) as exc:
                 error = str(exc)
             except Exception:
@@ -165,11 +166,23 @@ class Models:
 
     def model_run(self, run, agent, prompt):
         run["model"] = agent["model"]
+        if agent.get("fileProposal") and not run["test"]:
+            from engine.edits import instruction
+            if not run["branch"]:
+                raise ValueError("Model edits require an isolated Git worktree")
+            run["fileProposal"] = True
+            prompt = instruction(prompt)
         self.store(run)
         self.request_model(agent, prompt, self.completion(run), run["id"])
 
     def completion(self, run):
         def done(output, error):
+            if run.get("fileProposal") and not error:
+                from engine.edits import apply
+                try:
+                    output = apply(self.root, run, output)
+                except (ValueError, OSError, RuntimeError) as exc:
+                    output, error = "", f"File proposal failed. Check the isolated diff. {exc}"
             try:
                 log = self.log(run)
                 message = output or error

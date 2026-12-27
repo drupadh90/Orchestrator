@@ -47,7 +47,7 @@ def parts(provider, model):
 def enrich(row):
     provider = row["provider"]
     row = dict(row)
-    row["capabilities"] = ["reports"] if provider in CLOUD or provider == "suparagent" else ["chat", "reports"]
+    row["capabilities"] = ["chat", "edit-files", "reports"] if row.get("fileProposal") else ["reports"] if provider in CLOUD or provider == "suparagent" else ["chat", "reports"]
     if provider in PROVIDERS:
         base, _ = parts(provider, row["model"])
         # New endpoint -> new vault account. Imported metadata can never redirect a saved key.
@@ -60,7 +60,7 @@ def enrich(row):
                 and (not preset.get("endpoint") or preset["endpoint"] == row["model"].partition("|")[0].strip().rstrip("/"))):
             aliases.extend([preset["id"], preset["name"], *preset["aliases"]])
     row["aliases"] = aliases + [provider]
-    row["remoteAction"] = provider in CLOUD or provider in ("suparagent", "mcp-http", "mcp-local", "webhook", "webhook-local")
+    row["remoteAction"] = row.get("fileProposal", False) or provider in CLOUD or provider in ("suparagent", "mcp-http", "mcp-local", "webhook", "webhook-local")
     return row
 
 
@@ -73,6 +73,7 @@ def manifest_record(item):
     parts(prefix, model)
     return dict(id=item["id"], type="api", provider=prefix, model=model, aliases=item["aliases"],
                 name=item["name"], status="configured", error=None, path=None, version=None,
+                fileProposal="edit-files" in item["capabilities"],
                 template="", url=item["installUrl"], manifest=True)
 
 
@@ -214,7 +215,7 @@ def execute(agent, prompt, key, cancel, emit, run, options):
             from engine.suparagent import execute as submit
             return submit(base, prompt, cancel, emit, request, test=run["test"])
         if provider.startswith("mcp-"):
-            return mcp(request, base, prompt, run.get("cwd", ""), {**options, "tool": name}, emit)
+            return mcp(request, base, prompt, run.get("cwd", ""), {**options, "tool": name, "discoverOnly": run["test"]}, emit)
         if provider.startswith("webhook"):
             def progress(item):
                 if isinstance(item.get("delta"), str):
