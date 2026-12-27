@@ -1,5 +1,6 @@
 """Newline-delimited JSON-RPC entrypoint. Only protocol data goes to stdout."""
 import json
+import os
 import sys
 import threading
 from concurrent.futures import Future
@@ -35,6 +36,9 @@ def reply(request_id, future):
 
 
 def main():
+    # Never pass the optional desktop bridge secret to agents, Git or probes.
+    mcp = tuple(os.environ.pop("ORCHESTRATOR_MCP_" + field, "")
+                for field in ("TOKEN", "PROJECT", "AGENTS"))
     if sys.platform == "win32" and getattr(sys, "frozen", False):
         # Restore the system DLL search path for Git and version probes.
         # See PyInstaller's "Launching External Programs" guidance.
@@ -61,6 +65,11 @@ def main():
                 result.add_done_callback(lambda f, i=request["id"]: reply(i, f))
             elif "id" in request:
                 send(id=request["id"], result=result)
+                if request["method"] == "prepare" and mcp and all(mcp):
+                    # Rust consumes the hello reply before it can receive events.
+                    from engine import mcp_server
+                    mcp_server.start(service, inbox.put, *mcp)
+                    mcp = None
         except Exception as exc:
             if request is None or "id" in request:
                 send(id=request and request["id"], error={"code": -32000, "message": str(exc)})
