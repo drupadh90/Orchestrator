@@ -313,6 +313,7 @@ pub fn start(
         return Err(format!("Working directory no longer exists: {cwd}"));
     }
     let mut cmd = CommandBuilder::new(exe);
+    cmd.env_remove("ORCHESTRATOR_MCP_TOKEN");
     cmd.args(&argv[1..]);
     cmd.cwd(cwd);
     for (key, value) in env {

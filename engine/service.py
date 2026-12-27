@@ -3,7 +3,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-from engine import agents
+from engine.discovery import Discovery
 from engine.runs import Runs
 from engine.chat import Chat
 from engine.reports import Reports
@@ -11,7 +11,7 @@ from engine.models import Models
 from engine.config import Config, data_root
 
 
-class Service(Runs, Chat, Reports, Models, Config):
+class Service(Discovery, Runs, Chat, Reports, Models, Config):
     def __init__(self, root: Path, emit, post=None):
         self.emit = emit
         self.post = post
@@ -31,6 +31,7 @@ class Service(Runs, Chat, Reports, Models, Config):
             PRAGMA foreign_keys = ON;
             CREATE TABLE IF NOT EXISTS prefs(key TEXT PRIMARY KEY,value TEXT NOT NULL);
         """)
+        self.load_adapters()
         self.init_runs()
         self.init_chat()
         self.init_reports()
@@ -55,7 +56,7 @@ class Service(Runs, Chat, Reports, Models, Config):
                 self._project_cache.pop(value, None)
                 continue
             elif key == "conductor":
-                if value and (self.agent(value)["type"] != "api" or not self.agent(value)["connected"]):
+                if value and (self.agent(value)["type"] != "api" or self.agent(value).get("remoteAction") or not self.agent(value)["connected"]):
                     raise ValueError("Test and connect the conductor model before enabling Smart Mode")
             elif key != "theme" or value not in ("dark", "light"):
                 raise ValueError(f"Invalid setting {key}")
@@ -68,13 +69,15 @@ class Service(Runs, Chat, Reports, Models, Config):
         if method in ("config.export", "config.import", "settings.location"):
             return self.configure(method, params)
         if method == "prepare":
-            if not self.get("catalog"):
-                self.put("catalog", agents.detect())
+            # Prewarm SQLite and manifests alongside WebView2. Do not start subprocesses yet.
             return True
         if method == "bootstrap":
-            return dict(settings=self.settings(), agents=self.catalog(params.get("rescan")),
+            self.discover(params.get("rescan"))
+            return dict(settings=self.settings(), agents=self.catalog(),
                         projects=self.projects(params.get("rescan")), messages=self.messages(),
                         runs=self.list_runs(), reports=self.inbox())
+        if method in ("agent.plan", "agent.install"):
+            return self.installation(method, params)
         if method == "history":
             return self.history(params)
         if method == "reports.summary":

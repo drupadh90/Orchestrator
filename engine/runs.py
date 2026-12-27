@@ -51,18 +51,6 @@ class Runs:
             row.update(status="failed", error="Desktop session interrupted", finished=time.time())
             self.store(row)
 
-    def catalog(self, refresh=False):
-        found = self.get("catalog")
-        if refresh or not found:
-            found = agents.detect()
-            self.put("catalog", found)
-        rows = {a["id"]: a for a in found}
-        for key, override in self.get("agents", {}).items():
-            rows[key] = rows.get(key, {}) | override
-        connected = self.get("connected", {})
-        return [dict(row, env=row.get("env", {}), connected=connected.get(key, False))
-                for key, row in rows.items()]
-
     def agent(self, key):
         for row in self.catalog():
             if row["id"] == key:
@@ -74,6 +62,8 @@ class Runs:
         key = p.get("id") or identifier(name)
         if p.get("id"):
             old = self.agent(key)
+            if key in self.manifests and key not in agents.CATALOG:
+                raise ValueError("Edit this adapter in its JSON manifest and rescan")
             if old["type"] == "api":
                 raise ValueError("Use the model editor for API agents")
             if old["type"] == "cli":
@@ -90,6 +80,8 @@ class Runs:
             raise ValueError("Finish or stop this agent's active runs before editing")
         if "{prompt}" not in template or len(template) > 4096:
             raise ValueError("Include {prompt} in a command up to 4096 characters")
+        if "{model}" in template and not self.manifests.get(key, {}).get("model"):
+            raise ValueError("Supply model in a manifest or use a literal model name")
         path = agents.resolve(template)
         record = dict(id=key, name=name, template=template, env=env)
         if key not in agents.CATALOG:
@@ -132,6 +124,13 @@ class Runs:
         agent = self.agent(run["agent"])
         log = self.log(run)
         log.parent.mkdir(exist_ok=True)
+        if run.get("install"):
+            if run["command"] != agents.install_command(agents.BUILTINS[run["agent"]]):
+                raise ValueError("Installation command changed. Confirm again.")
+            folder = self.root / "checks" / run["id"]
+            folder.mkdir(parents=True)
+            return self.emit("pty.start", dict(id=run["id"], argv=run["command"], cwd=str(folder),
+                                              env={}, log=str(log)))
         if run["test"] and agent["type"] == "api":
             return self.model_run(run, agent, TEST)
         if run["test"]:
@@ -153,11 +152,15 @@ class Runs:
             prompt += "\n\nRead-only reference paths:\n" + "\n".join(run["refs"])
         if agent["type"] == "api":
             return self.model_run(run, agent, prompt)
-        cmd = agents.argv(agent["template"], prompt, run["cwd"])
-        if agent["template"] == agents.CATALOG["codex"][1]:
+        spec = self.manifests.get(agent["id"], {})
+        protocol = spec.get("kind") in ("acp", "mcp")
+        cmd = agents.argv(agent["template"], prompt, run["cwd"], spec.get("model", ""), protocol)
+        if protocol:
+            return self.protocol_run(run, spec, cmd, prompt)
+        if spec.get("extract") == "last-message" and agent["template"] == spec["template"]:
             cmd[-1:-1] = ["--output-last-message", str(log.with_suffix(".answer"))]
         self.emit("pty.start", dict(id=run["id"], argv=cmd, cwd=run["cwd"],
-                                    env=agent["env"], log=str(log)))
+                                    env=agent["env"] | agents.launch_env(cmd), log=str(log)))
 
     def dispatch(self):
         active = self.list_runs(active=True)
@@ -184,13 +187,35 @@ class Runs:
         self._project_cache.pop(run["project"], None)
         log = self.log(run)
         output = tail(log.with_suffix(".answer")) or tail(log)
+        spec = self.manifests.get(run["agent"], {})
+        if spec.get("extract") == "json-field" and not run.get("install"):
+            final = ""
+            for line in output.splitlines():
+                try:
+                    value = json.loads(line)
+                    for part in spec["field"].split("."):
+                        value = value[part]
+                    if isinstance(value, str) and value.strip():
+                        final = value.strip()
+                except (ValueError, TypeError, KeyError, RecursionError):
+                    continue
+            if final:
+                log.with_suffix(".answer").write_text(final, encoding="utf-8")
+                output = final
+            elif result.get("code") == 0:
+                result = dict(code=1, error="No final message in JSONL output")
         code = result.get("code")
         status = "stopped" if result.get("stopped") else "succeeded" if code == 0 else "failed"
         error = result.get("error") or ""
         if status == "failed" and not error:
             error = output[-3000:] or f"Agent exited with code {code}"
-        if run["test"]:
-            if status == "succeeded" and output.strip() != "OK":
+        if run.get("install"):
+            self.put("catalogV2", {})
+            self.scan_id = None
+            self.discover()
+        elif run["test"]:
+            expected = "Suparagent thread access verified" if self.agent(run["agent"]).get("provider") == "suparagent" else "OK"
+            if status == "succeeded" and output.strip() != expected:
                 status = "failed"
                 error = "Expected exactly OK. Received " + (output[-2000:] or "no output")
             self.put("connected", self.get("connected", {}) | {run["agent"]: status == "succeeded"})

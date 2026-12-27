@@ -28,6 +28,8 @@ async fn rpc(
             | "config.export"
             | "agent.save"
             | "agent.test"
+            | "agent.plan"
+            | "agent.install"
             | "run.log"
             | "run.stop"
             | "project.add"
@@ -52,6 +54,7 @@ fn open_link(url: String) -> Result<(), String> {
         return Err("Invalid HTTPS link".into());
     }
     std::process::Command::new("explorer.exe")
+        .env_remove("ORCHESTRATOR_MCP_TOKEN")
         .arg(url)
         .spawn()
         .map(|_| ())

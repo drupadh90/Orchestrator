@@ -172,8 +172,7 @@ impl Bridge {
         record(&app, "start", json!(app.package_info().version.to_string()));
         let (tx, rx) = mpsc::channel();
         let handle = Self(tx.clone());
-        // Overlap first-use discovery with WebView2 initialization. The real
-        // bootstrap request still comes from the webview and reads its cache.
+        // Load the worker in parallel with WebView2. CLI probes run off the request path.
         let _ = tx.send(Message::Request(
             "prepare".into(),
             json!({}),
@@ -185,9 +184,11 @@ impl Bridge {
             let mut counter = 0u64;
             let mut waiting = HashMap::<u64, Sender<Reply>>::new();
             let mut busy = false;
+            let mut serving_mcp = false;
+            let mut first_view = true;
             let mut last = Instant::now();
             loop {
-                let message = if worker.is_none() || busy || !waiting.is_empty() {
+                let message = if worker.is_none() || serving_mcp || busy || !waiting.is_empty() {
                     match rx.recv() {
                         Ok(v) => v,
                         Err(_) => break,
@@ -222,10 +223,26 @@ impl Bridge {
                         }
                     }
                     Message::Request(method, params, reply) => {
+                        if method == "bootstrap" && first_view {
+                            first_view = false;
+                            record(
+                                &app,
+                                "webviewRequest",
+                                json!({"ms": start.elapsed().as_millis()}),
+                            );
+                        }
                         if worker.is_none() {
+                            let spawn_at = Instant::now();
                             generation += 1;
                             match spawn(&app, tx.clone(), generation) {
-                                Ok(w) => worker = Some(w),
+                                Ok(w) => {
+                                    worker = Some(w);
+                                    record(
+                                        &app,
+                                        "workerReady",
+                                        json!({"ms": start.elapsed().as_millis(), "spawnAndHandshakeMs": spawn_at.elapsed().as_millis()}),
+                                    );
+                                }
                                 Err(e) => {
                                     if diagnostic() {
                                         record(&app, "failure", json!(e));
@@ -250,6 +267,7 @@ impl Bridge {
                         supervisor::shutdown();
                         worker.take();
                         busy = false;
+                        serving_mcp = false;
                         for (_, reply) in waiting.drain() {
                             let _ = reply.send(Err("Worker disconnected".into()));
                         }
@@ -337,6 +355,10 @@ impl Bridge {
                                     record(&app, "afterTest", measure(&app));
                                     app.exit(0);
                                 }
+                                "mcp.ready" => {
+                                    serving_mcp = body["active"].as_bool().unwrap_or(false)
+                                }
+                                "profile.detection" => record(&app, "detection", body),
                                 "busy" => busy = body["active"].as_bool().unwrap_or(true),
                                 "changed" | "output" => {
                                     let _ = app.emit(method, body);
