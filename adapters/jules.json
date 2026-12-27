@@ -1,0 +1,24 @@
+{
+  "id": "jules",
+  "name": "Google Jules",
+  "aliases": [],
+  "kind": "http",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://jules.google/docs/api/reference/authentication",
+  "install": [],
+  "auth": "api-key",
+  "template": "",
+  "stream": "plain",
+  "extract": "response",
+  "cancel": "disconnect",
+  "capabilities": [
+    "reports"
+  ],
+  "source": "https://jules.google/docs/api/reference/sessions",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Submission only. Connect the GitHub repository in Jules first. Use owner/repo@branch and a Jules API key. Test verifies the source and branch. Review and approve the plan in Jules. Automatic PR creation is off. Stop does not cancel submitted work.",
+  "preset": true,
+  "provider": "jules"
+}

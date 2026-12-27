@@ -1,0 +1,24 @@
+{
+  "id": "copilot-cloud",
+  "name": "GitHub Copilot cloud agent",
+  "aliases": [],
+  "kind": "http",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://docs.github.com/en/copilot/how-tos/use-copilot-agents/cloud-agent/use-cloud-agent-via-the-api",
+  "install": [],
+  "auth": "api-key",
+  "template": "",
+  "stream": "plain",
+  "extract": "response",
+  "cancel": "disconnect",
+  "capabilities": [
+    "reports"
+  ],
+  "source": "https://docs.github.com/en/rest/agent-tasks/agent-tasks",
+  "checked": "2026-12-27",
+  "status": "tested-fake",
+  "notes": "Submission only. Preview for Copilot Business or Enterprise. Use owner/repo@branch and a user token with Agent tasks read and write. Test only reads the task list. A remote branch may be created. Automatic PR creation is off. Stop does not cancel submitted work.",
+  "preset": true,
+  "provider": "copilot-cloud"
+}
