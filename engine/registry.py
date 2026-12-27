@@ -42,6 +42,8 @@ def _validate(value, rule, field="adapter"):
 
 def validate(item, user=False):
     _validate(item, SCHEMA)
+    if "effort" in item and (user or item["id"] != "codex" or item["effort"] != "-c model_reasoning_effort={effort}"):
+        raise ValueError("Only the verified Codex effort option is supported")
     if item["id"] == "all" or not item["name"].strip():
         raise ValueError("Invalid adapter identity")
     if item["status"] == "unsupported" or item.get("preset"):
