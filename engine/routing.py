@@ -1,5 +1,6 @@
 """Deterministic command routing. Connection and approval checks belong to the queue."""
 import re
+from difflib import get_close_matches
 
 
 def _aliases(agents):
@@ -22,7 +23,9 @@ def _aliases(agents):
 def _lookup(name, names):
     key = " ".join(name.casefold().removeprefix("@").split())
     if key not in names:
-        raise ValueError(f"Unknown agent @{key}. Check the agent name in Agents.")
+        matches = get_close_matches(key, sorted({v for v in names.values() if v and v != "all"}), 3, 0.35)
+        hint = " Closest matches: " + ", ".join("@" + v for v in matches) if matches else " Check Agents."
+        raise ValueError(f"Unknown agent @{key}." + hint)
     if names[key] is None:
         raise ValueError(f"Multiple agents match {name}. Use an exact @id.")
     return names[key]
@@ -88,12 +91,23 @@ def route(text: str, agents: list[dict]) -> dict:
             match = re.match(r"@" + pattern + r"(?:[:,]\s*|\s+|$)", text, re.I)
             if match:
                 return _task(_lookup(name, names), text[match.end():])
-        raise ValueError(f"Unknown agent {text.split()[0]}. Check the agent name in Agents.")
+        _lookup(text.split()[0], names)
+        raise ValueError("Enter a task after the agent name")
     command = re.match(r"(?:please\s+)?(?:tell|ask)\s+(.+?)\s+to(?:\s+|$)", text, re.I)
     if command:
         target = " ".join(command[1].casefold().split())
         if target.startswith("@") or target in names:
             return _task(_lookup(target, names), text[command.end():])
+        if len(target.split()) == 1:
+            _lookup(target, names)
+    request = re.match(r"(?:please\s+)?ask\s+(.+)$", text, re.I | re.S)
+    if request:
+        words = request[1].removeprefix("@")
+        for name in sorted(names, key=len, reverse=True):
+            match = re.match(re.escape(name) + r"(?:[:,]\s*|\s+|$)", words, re.I)
+            if match:
+                return _task(_lookup(name, names), words[match.end():])
+        _lookup(words.split()[0], names)
     # "What did Grok report? Summarise all agent reports from today" ends
     # with an explicit request for the wider digest.
     first, _, last = text.partition("?")

@@ -9,6 +9,7 @@ from engine import projects, routing
 class Chat:
     def init_chat(self):
         self._project_cache = {}
+        self._remote_review = None
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS messages(
                 project TEXT NOT NULL, role TEXT, body TEXT, run_ids TEXT);
@@ -97,6 +98,19 @@ class Chat:
             return dict(kind="confirm", text=f"{path} is not a Git repository. Agents will edit this folder directly. Changes cannot be separately reviewed or undone here. Run in place?")
         if not project["git"] and len(keys) > 1:
             raise ValueError("In-place tasks require a single agent. Use a Git repository to compare versions.")
+        external = [(a["id"], a["provider"], a["model"]) for a in catalog
+                    if a["id"] in keys and a.get("remoteAction")]
+        if external:
+            ticket, self._remote_review = self._remote_review, None
+            identity = (path, keys, task, refs, external)
+            if not ticket or ticket != (p.get("remoteToken"), identity):
+                token = uuid.uuid4().hex
+                self._remote_review = token, identity
+                targets = "\n".join(f"@{k} ({provider}) {model}" for k, provider, model in external)
+                return dict(kind="remote", token=token, text=(
+                    "Send this task and any attached paths to:\n" + targets
+                    + "\n\nExternal services can act outside the local worktree and may incur charges. "
+                    "Stop may only disconnect the client. Review any remote changes on the service."))
         group = uuid.uuid4().hex[:12]
         baseline = projects.baseline(Path(path)) if project["git"] else {}
         created = []

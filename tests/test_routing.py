@@ -27,6 +27,7 @@ CATALOG = [
     ("ask Claude Code to summarise a file", "claude", "summarise a file"),
     ("Tell Codex to build a landing page using these references", "codex", "build a landing page using these references"),
     ("Please ASK @GROK to list reports in src", "grok", "list reports in src"),
+    ("Ask codex about the bug", "codex", "about the bug"),
     ("tell all to review the diff", "all", "review the diff"),
 ])
 def test_explicit_destination(text, agent, task):
@@ -60,7 +61,7 @@ def test_report_queries(text, agent, today):
     "Review this file", "tell the team to work with Claude", "somebody@codex.com",
     "Explain @all in the docs", "summarise these source files", "Fix the reports page",
     "Build a new summary", "What did the editor report?", "reports.py",
-    "Summary of release notes", "Ask codex about the bug", "What did Grok report? Fix it",
+    "Summary of release notes", "What did Grok report? Fix it",
 ])
 def test_never_guesses_a_target(text):
     assert route(text, CATALOG) == {"kind": "pick", "task": text}
