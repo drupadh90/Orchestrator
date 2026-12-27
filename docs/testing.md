@@ -62,7 +62,7 @@ Run these separately with the desktop closed. The first command includes extract
 .\scripts\profile.ps1 -Executable src-tauri/target/release/orchestrator.exe
 ```
 
-The profiler uses Windows file notifications. **wallMs** runs from process launch to observation of the workspace response, including any time spent extracting the portable payload. **workerReady.spawnAndHandshakeMs** counts the worker startup within the Rust clock. **webviewRequest.ms** is when the bridge first handles the webview request. The two overlap. **detection.ms** times a background scan when the cached result is missing or expired. Short diagnostic sessions can end before this event. **launchedProcessWorkingSetMiB** is a separate working-set sample at bootstrap and includes shared pages. Do not add it to the private total for the direct executable.
+The profiler uses Windows file notifications. **wallMs** runs from process launch to observation of the workspace response, including any time spent extracting the portable payload. **workerReady.spawnAndHandshakeMs** counts the worker startup within the Rust clock. **webviewRequest.ms** is when the bridge first handles the webview request. The two overlap. **detection.ms** times a background scan when the cached result is missing or expired. Short diagnostic sessions can end before this event. **launchedProcessWorkingSetMiB** is a separate working-set sample at bootstrap and includes shared pages. In idle mode the profiler samples that process again 55 seconds later, just before the worker timeout. Do not add it to the private total for the direct executable.
 
 ## Optional live agent check
 

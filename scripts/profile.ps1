@@ -30,8 +30,12 @@ try {
     } until ($lines -match '"event":"bootstrap"')
     $process.Refresh()
     $launcher = [math]::Round($process.WorkingSet64 / 1MB, 1)
-    if (!$process.WaitForExit(110000) -or $process.ExitCode -ne 0) { throw 'Diagnostic launch failed' }
     $measurements = [ordered]@{ file = (Split-Path -Leaf $exe); wallMs = $elapsed; launchedProcessWorkingSetMiB = $launcher }
+    if ($Idle -and !$process.WaitForExit(55000)) {
+        $process.Refresh()
+        $measurements.launchedProcessWorkingSetAt55sMiB = [math]::Round($process.WorkingSet64 / 1MB, 1)
+    }
+    if (!$process.WaitForExit(55000) -or $process.ExitCode -ne 0) { throw 'Diagnostic launch failed' }
     foreach ($line in Get-Content -LiteralPath $log) {
         $record = $line | ConvertFrom-Json
         $measurements[$record.event] = $record.value

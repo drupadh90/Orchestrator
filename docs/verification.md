@@ -1,4 +1,6 @@
-# Windows verification for v0.1.0
+# Historical Windows verification for v0.1.0
+
+These numbers describe earlier artifacts. See [the v0.2.0 report](verification-0.2.0.md) for the current local build.
 
 The local x64 build used Python 3.12.16, Node.js 26.13, Rust 1.100 with the GNU toolchain, MinGW-w64 and WebView2. The [release workflow](../.github/workflows/release.yml) targets MSVC. These measurements cover development builds before the final project rename. Published binaries may have different sizes and performance. See the [release run](https://github.com/drupadh90/Orchestrator/actions/workflows/release.yml) for the tagged build.
 
