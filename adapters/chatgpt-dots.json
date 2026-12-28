@@ -1,0 +1,22 @@
+{
+  "id": "chatgpt-dots",
+  "name": "ChatGPT Dots",
+  "aliases": ["chatgpt-dot"],
+  "kind": "http",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://chatgpt.com/dots",
+  "install": [],
+  "auth": "api-key",
+  "template": "",
+  "stream": "plain",
+  "extract": "response",
+  "cancel": "disconnect",
+  "capabilities": ["chat", "reports"],
+  "source": "https://developers.openai.com/plugins/build/mcp-events",
+  "checked": "2026-12-28",
+  "status": "tested-fake",
+  "notes": "Indirect route through the optional self-hosted MCP Events bridge. Requires a connected plugin, eligible dot, active webhook subscription and reply tool. Stop disconnects locally. Live verification pending that setup.",
+  "preset": true,
+  "provider": "chatgpt-dots"
+}

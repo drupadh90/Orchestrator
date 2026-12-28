@@ -1,0 +1,20 @@
+{
+  "id": "claude-duet",
+  "name": "Claude Duet",
+  "aliases": [],
+  "kind": "http",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://claude.ai/duet",
+  "install": [],
+  "auth": "own-login",
+  "template": "",
+  "stream": "plain",
+  "extract": "none",
+  "cancel": "none",
+  "capabilities": [],
+  "source": "https://support.claude.com/en/articles/17631495-get-started-with-claude-duet",
+  "checked": "2026-12-28",
+  "status": "unsupported",
+  "notes": "Anthropic documents app/web interaction and tools that Duet can invoke. No verified direct Duet dispatch, reply or cancellation interface. Claude Code and the Messages API cannot stand in for Duet."
+}

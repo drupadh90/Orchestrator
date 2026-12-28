@@ -3,6 +3,40 @@ import re
 from difflib import get_close_matches
 
 
+# A product name may begin with an installed coding agent's exact ID.
+# Never interpret the remainder of "Claude Duet" or "Grok Bot" as code work.
+BOT_NAME = r"(?<![\w-])(?:grok(?:[ \t]+|-)?bot|claude(?:[ \t]+|-)?duet|chatgpt(?:[ \t]+|-)?dots?)(?![\w-])"
+
+
+def bot_id(word):
+    compact = re.sub(r"[-\s@]", "", word.casefold())
+    return {"grokbot": "grok-bot", "claudeduet": "claude-duet",
+            "chatgptdot": "chatgpt-dots", "chatgptdots": "chatgpt-dots"}.get(compact)
+
+
+def _bot_request(text, agents):
+    match = re.match(r"(?:(?:please\s+)?(?:ask|tell|get|have|use)\s+@?|@)("
+                     + BOT_NAME + r")(?:[:,]\s*|\s+|$)", text, re.I)
+    if not match:
+        return None
+    key = bot_id(match[1])
+    if key == "claude-duet":
+        raise ValueError(f"{match[1]} has no verified direct task interface. Use its own app.")
+    destinations = [a["id"] for a in agents if a.get("provider") == key]
+    if not destinations:
+        if key == "chatgpt-dots":
+            raise ValueError("Configure the ChatGPT Dots MCP Events bridge in Agents.")
+        raise ValueError("Add a Grok Bot routine webhook in Agents. Grok Build is a separate coding CLI.")
+    if len(destinations) > 1:
+        if match[1].casefold() in destinations:
+            return _task(match[1].casefold(), text[match.end():])
+        raise ValueError(f"Multiple {match[1]} connections. Use a unique @id.")
+    task = text[match.end():]
+    if not text.startswith("@"):
+        task = re.sub(r"^to(?:\s+|$)", "", task, flags=re.I)
+    return _task(destinations[0], task)
+
+
 def _aliases(agents):
     # Stable IDs win over display names. A duplicated alias must never silently
     # dispatch a run to the first matching agent in the catalog.
@@ -79,6 +113,9 @@ def route(text: str, agents: list[dict]) -> dict:
         raise ValueError("Enter a nonempty message without NUL characters")
     text = text.strip()
     names = _aliases(agents)
+    bot = _bot_request(text, agents)
+    if bot:
+        return bot
     # Routing verbs and direct mentions take precedence over report keywords.
     if text.startswith("@"):
         # In "@grok build a site", build is a verb, even though the agent's

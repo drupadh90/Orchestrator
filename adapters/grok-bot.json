@@ -1,0 +1,22 @@
+{
+  "id": "grok-bot",
+  "name": "Grok Bot",
+  "aliases": ["grokbot"],
+  "kind": "http",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://docs.grok.com/grok-bot/routine-triggers",
+  "install": [],
+  "auth": "api-key",
+  "template": "",
+  "stream": "plain",
+  "extract": "response",
+  "cancel": "disconnect",
+  "capabilities": ["reports"],
+  "source": "https://docs.grok.com/grok-bot/routine-triggers",
+  "checked": "2026-12-28",
+  "status": "tested-fake",
+  "notes": "Submission only. Supply a Grok Bot routine webhook URL and separate bearer key. Test sends a real event. HTTP 200 confirms receipt only. Check Bot chat for actual results. Stop cannot recall the submission. Live verification pending a user-configured routine.",
+  "preset": true,
+  "provider": "grok-bot"
+}

@@ -17,6 +17,8 @@ fn account(id: &str, provider: &str) -> Result<String, String> {
             | "openrouter"
             | "deepseek"
             | "compatible"
+            | "chatgpt-dots"
+            | "grok-bot"
             | "webhook"
             | "mcp-http"
             | "jules"
