@@ -23,12 +23,15 @@ export function Agents({ agents, runs, show, edit, scanning, scan, addProject, c
     if (target?.register && !await confirm(target.register +
       '\n\nRegister a new test directory as a persistent project in ' + target.name +
       ' and start a test thread? Manage the project in that app afterwards.', { kind: 'warning' })) return
-    if (target?.remoteAction && !target.register && !await confirm('Test ' + target.name + ' at ' + target.model +
+    const confirmedWebhook = target?.provider === 'grok-bot'
+    if (confirmedWebhook && !await confirm('Submit a real test to the Grok Bot routine at ' + target.model +
+      '? This may run the routine and incur charges. A receipt only confirms delivery. Check its chat for results.', { kind: 'warning' })) return
+    if (!confirmedWebhook && target?.remoteAction && !target.register && !await confirm('Test ' + target.name + ' at ' + target.model +
       '? Webhook tests can perform external actions. Only continue if you trust the service.', { kind: 'warning' })) return
     setTesting(id)
     setError('')
     try {
-      show(await call<Run>('agent.test', { id, approvedRegistration: target?.register }))
+      show(await call<Run>('agent.test', { id, confirmedWebhook, approvedRegistration: target?.register }))
     } catch (e) {
       setError(message(e))
     } finally {
@@ -54,7 +57,7 @@ export function Agents({ agents, runs, show, edit, scanning, scan, addProject, c
 
   return (
     <section class="page">
-      <Heading title="Agents" detail="Connect coding tools and text models.">
+      <Heading title="Agents" detail="Rescan PATH for version and login checks. Connect a tool to test it.">
         <button class="button" onClick={scan} disabled={scanning}>
           <RefreshCw size={15} class={scanning ? 'animate-spin' : ''} />
           {scanning ? 'Scanning…' : 'Rescan PATH'}

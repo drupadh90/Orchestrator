@@ -1,3 +1,4 @@
+import { listen } from '@tauri-apps/api/event'
 import { open, confirm } from '@tauri-apps/plugin-dialog'
 import { ArrowUp, Bot, FolderPlus, FolderOpen, Paperclip, Terminal, UserRound, X, GitBranch } from 'lucide-preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
@@ -14,6 +15,8 @@ export function Chat({ workspace, project, show, agents, add, refresh }: {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [reply, setReply] = useState<ChatReply>()
+  const [parallel, setParallel] = useState(false)
+  const [stream, setStream] = useState('')
   const [chosen, setChosen] = useState('')
   const text = useRef<HTMLTextAreaElement>(null)
   const feed = useRef<HTMLDivElement>(null)
@@ -22,10 +25,17 @@ export function Chat({ workspace, project, show, agents, add, refresh }: {
   const pending = workspace.runs.filter(r => active(r) && r.project === project?.path)
   const last = messages.at(-1)
   const path = project?.path ?? ''
-  const ready = Boolean(project && connected.length)
+  const ready = Boolean(project && (connected.length || workspace.settings.brainTier !== 'rules'))
   useEffect(() => {
     if (feed.current) feed.current.scrollTop = feed.current.scrollHeight
-  }, [last?.text, messages.length, reply?.text])
+  }, [last?.text, messages.length, reply?.text, stream])
+  useEffect(() => {
+    const stop = listen<{text: string}>('brain.token', ({ payload }) => setStream(s => s + payload.text))
+    return () => { void stop.then(off => off()) }
+  }, [])
+  useEffect(() => {
+    if (!messages.length) setReply(undefined)
+  }, [messages.length])
   async function attach(directory: boolean) {
     try {
       const files = await open({ directory, multiple: true, title: directory ? 'Reference folders' : 'Reference files and images' })
@@ -40,19 +50,21 @@ export function Chat({ workspace, project, show, agents, add, refresh }: {
     setReply(undefined)
     setChosen('')
   }
-  async function send(agent = '', confirmed = false, command = prompt) {
+  async function send(agent = '', confirmed = false, command = prompt, planToken?: string) {
     if (!command.trim() || busy || !project) return
     setBusy(true)
+    setStream('')
     setError('')
     setChosen(agent)
     try {
-      const payload = { prompt: command.trim(), project: path, refs, agent: agent || undefined, confirmInPlace: confirmed }
+      const payload = { prompt: command.trim(), project: path, refs, agent: agent || undefined, confirmInPlace: confirmed, planToken, parallel }
       let result = await call<ChatReply>('chat', payload)
       if (result.kind === 'remote') {
         if (!await confirm(result.text, { title: 'Confirm remote task', kind: 'warning', okLabel: 'Send task' })) return
         result = await call<ChatReply>('chat', { ...payload, remoteToken: result.token })
         if (result.kind === 'remote') throw new Error('The target changed. Review and send again.')
       }
+      setParallel(false)
       setReply(result)
       if (result.kind === 'summary' || result.kind === 'runs') {
         setPrompt('')
@@ -75,7 +87,7 @@ export function Chat({ workspace, project, show, agents, add, refresh }: {
         {!messages.length && <section class="welcome">
           <img src={mark} width={45} height={45} alt="" />
           <h1>{ready ? 'What should your agents work on?' : !connected.length ? 'Connect your first agent' : 'Choose a project'}</h1>
-          <p>{ready ? 'Address one agent, ask everyone to try, or let the orchestrator ask you who to use.'
+          <p>{ready ? 'Ask a question, address an agent or describe a goal with a check.'
             : !connected.length ? 'Run a connection test to verify your coding tool.'
             : 'Open a Git repository to give each agent its own working copy.'}</p>
           {!ready &&
@@ -106,9 +118,24 @@ export function Chat({ workspace, project, show, agents, add, refresh }: {
             </div>
           </article>
         ))}
+        {busy && stream && <div aria-live="polite" class="chat-text panel p-4">{stream}</div>}
         {reply?.kind === 'summary' && last?.text !== reply.text &&
           <div class="chat-text panel p-4">{reply.text}</div>}
       </div>
+      {reply?.kind === 'plan' && <Modal title="Review plan" close={() => !busy && setReply(undefined)} wide>
+        <div class="dialog-form">
+          <div class="panel p-4 chat-text max-h-[48vh] overflow-auto">{reply.text}</div>
+          {reply.parallel && <label class="flex items-center gap-2 mt-3">
+            <input type="checkbox" class="compare-box" checked={parallel} onChange={e => setParallel(e.currentTarget.checked)}/>
+            Allow parallel agents for this goal within the queue limits. This uses more memory.
+          </label>}
+          <p class="mt-3">Review all tasks and checks. Workers can incur provider charges. Merging still needs your approval.</p>
+          <div class="flex justify-end gap-2 mt-4">
+            <button class="button" disabled={busy} onClick={() => setReply(undefined)}>Cancel</button>
+            <button class="button primary" disabled={busy} onClick={() => send(chosen, false, prompt, reply.token)}>Approve and run</button>
+          </div>
+        </div>
+      </Modal>}
       {reply?.kind === 'propose' && <Modal title="Review suggested task" close={() => !busy && setReply(undefined)}>
         <div class="dialog-form">
           <h3 class="mint">@{reply.agent}</h3>
@@ -159,9 +186,9 @@ export function Chat({ workspace, project, show, agents, add, refresh }: {
       </div>}
       <div class="composer">
         {!!workspace.settings.conductor && <p class="flex items-center gap-2 px-1 mb-2 truncate">
-          <span class="dot positive" />Smart Mode · @{workspace.settings.conductor} receives ambiguous requests and report excerpts
+          <span class="dot positive" />Provider · @{workspace.settings.conductor} receives prompts, history and report excerpts
         </p>}
-        <textarea ref={text} rows={2} aria-label="Task" placeholder={project ? 'Describe a task or mention @agent…' : 'Choose a project to start…'}
+        <textarea ref={text} rows={2} aria-label="Task" placeholder={project ? 'Describe a task, mention @agent or start with Goal: …' : 'Choose a project to start…'}
           value={prompt} disabled={!project || busy} onInput={e => edit(e.currentTarget.value)}
           onKeyDown={e => {
             if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {

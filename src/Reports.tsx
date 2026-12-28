@@ -20,7 +20,7 @@ function Digest({ close, smart }: { close: () => void, smart: boolean }) {
   return (
     <Modal drawer title="Combined summary" close={close}>
       <div class="drawer-content">
-        <h2 class="muted">{smart ? 'Smart Mode' : 'Local digest'} · All projects</h2>
+        <h2 class="muted">{smart ? 'Provider-assisted digest' : 'Local digest'} · All projects</h2>
         {error && <div>
           <Notice text={error} />
           <button class="button" onClick={() => setRetry(retry + 1)}>Try again</button>
@@ -179,7 +179,7 @@ export function Reports({ workspace, show, history, refresh }: {
         {reports.map(report => <ReportRow key={report.id} report={report}
           run={runs.find(r => r.id === report.id)} selected={selected} select={setSelected} review={setReview} show={show} />)}
       </div>}
-      {digest && <Digest close={() => setDigest(false)} smart={!!workspace.settings.conductor} />}
+      {digest && <Digest close={() => setDigest(false)} smart={workspace.agents.some(a => a.id === workspace.settings.conductor && a.type === 'api' && a.connected)} />}
       {!!review.length && <Review reports={review} close={() => setReview([])} done={result => {
         setReview([])
         setSelected([])

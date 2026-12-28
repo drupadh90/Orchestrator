@@ -5,6 +5,8 @@ import { Activity, Bot, ChevronRight, Cpu, LoaderCircle, Settings2, ShieldCheck,
 import { render } from 'preact'
 import { lazy, Suspense } from 'preact/compat'
 import { useEffect, useState, useRef } from 'preact/hooks'
+import { BrainSetup, BrainStatus } from './Brain'
+import type { Brain, Download } from './client'
 import { Agents } from './Agents'
 import { Preferences } from './Preferences'
 import { type Workspace, type Stats, type Agent, type Run, active, call, message } from './client'
@@ -111,6 +113,10 @@ function App() {
       document.title = name
     })
     void getVersion().then(setVersion)
+    const state = listen<Brain>('brain.state', ({ payload }) =>
+      setWorkspace(w => w && ({ ...w, brain: payload })))
+    const progress = listen<Download>('brain.progress', ({ payload }) =>
+      setWorkspace(w => w && ({ ...w, brain: { ...w.brain, download: payload } })))
     const stop = listen('changed', scheduleRefresh)
     const stopError = listen<string>('stop-error', event => setError(event.payload))
     void refresh(false)
@@ -118,6 +124,8 @@ function App() {
       window.clearTimeout(refreshTimer.current)
       void stop.then(unlisten => unlisten())
       void stopError.then(unlisten => unlisten())
+      void state.then(off => off())
+      void progress.then(off => off())
     }
   }, [])
 
@@ -135,6 +143,7 @@ function App() {
       if (running.length === 1) {
         e.preventDefault()
         setDrawer(running[0])
+        if (running[0].disconnectOnly) return
         void call('run.stop', { id: running[0].id }).catch(err => setError(message(err)))
       } else if (running.length > 1) setPage('Runs')
     }
@@ -185,6 +194,7 @@ function App() {
         <ChevronRight size={14} class="muted" />
         <PageIcon size={16} />
         <span>{page}</span>
+        {workspace && page === 'Chat' && <BrainStatus workspace={workspace} open={() => navigate('Settings')} />}
         <div class="ml-auto flex items-center gap-4 min-w-0">
           {project && <button class="flex items-center gap-2 text-sm muted min-w-0" title="View project details"
             onClick={() => setPage('Projects')}>
@@ -222,10 +232,11 @@ function App() {
           : page === 'Reports' || page === 'History' ? <Suspense fallback={<p class="page">Opening reports…</p>}>
               <Reports key={page} history={page === 'History'} workspace={workspace} show={setDrawer} refresh={scheduleRefresh} />
             </Suspense>
-          : <Preferences settings={workspace.settings} agents={workspace.agents} editAgent={setEditor}
+          : <Preferences key={workspace.settings.dataDir} brain={workspace.brain} settings={workspace.settings} agents={workspace.agents} editAgent={setEditor}
               brand={brand} version={version} activeRuns={pending > 0} refresh={() => refresh(false)}
               commit={settings => setWorkspace(current => current && ({ ...current, settings }))} />)}
       </main>
+      {workspace && !workspace.settings.brainSetup && <BrainSetup workspace={workspace} refresh={scheduleRefresh} />}
       {commands && workspace && <Palette close={() => setCommands(false)} commands={[
         ...(Object.keys(pages) as Page[]).map(title => ({ title, section: 'Page', perform: () => navigate(title) })),
         { title: 'Add project', section: 'Action', perform: () => void choose() },

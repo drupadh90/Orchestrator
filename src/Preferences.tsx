@@ -1,3 +1,5 @@
+import { BrainSettings } from './Brain'
+import type { Brain } from './client'
 import { Check, Moon, Pencil, Sun } from 'lucide-preact'
 import { useState } from 'preact/hooks'
 import { invoke } from '@tauri-apps/api/core'
@@ -18,8 +20,8 @@ const actions = {
 }
 type Confirm = { action: keyof typeof actions, value: string }
 
-export function Preferences({ settings, commit, agents, editAgent, brand, version, refresh, activeRuns }: {
-  settings: Settings, commit: (s: Settings) => void, agents: Agent[], editAgent: (a: Agent) => void
+export function Preferences({ brain, settings, commit, agents, editAgent, brand, version, refresh, activeRuns }: {
+  brain: Brain, settings: Settings, commit: (s: Settings) => void, agents: Agent[], editAgent: (a: Agent) => void
   brand: string, version: string, refresh: () => Promise<void>, activeRuns: boolean
 }) {
   const [draft, setDraft] = useState(settings)
@@ -29,8 +31,7 @@ export function Preferences({ settings, commit, agents, editAgent, brand, versio
   const [confirm, setConfirm] = useState<Confirm>()
   const [status, setStatus] = useState('')
   const [taskError, setTaskError] = useState('')
-  const { theme, concurrency, perAgent, conductor } = draft
-  const models = agents.filter(a => a.type === 'api' && !a.remoteAction && a.connected)
+  const { theme, concurrency, perAgent } = draft
   const changes = preferenceChanges(settings, draft)
   const changed = Object.keys(changes).length !== 0
   const filters = [{ name: 'JSON configuration', extensions: ['json'] }]
@@ -38,7 +39,7 @@ export function Preferences({ settings, commit, agents, editAgent, brand, versio
   async function perform(job: () => Promise<string>) {
     setSaving(true)
     setTaskError('')
-    setStatus('Working…')
+    setStatus('Workingâ€¦')
     try {
       setStatus(await job())
     } catch (e) {
@@ -106,26 +107,13 @@ export function Preferences({ settings, commit, agents, editAgent, brand, versio
       <Heading title="Settings" detail="Preferences are stored on this computer.">
         <button class="button primary" type="submit" disabled={saving || !changed}>
           {saved && <Check size={15} />}
-          {saving ? 'Saving…' : saved ? 'Saved' : 'Save changes'}
+          {saving ? 'Savingâ€¦' : saved ? 'Saved' : 'Save changes'}
         </button>
       </Heading>
       {error && <Notice text={error} dismiss={() => setError('')} />}
+      <BrainSettings brain={brain} draft={draft} edit={edit} agents={agents} refresh={refresh} />
       <h2 class="section-label">Workspace</h2>
       <fieldset class="panel divide-y divide-[var(--line)]" disabled={saving}>
-        <label class="setting">
-          <div>
-            <h3>Smart Mode</h3>
-            <p>Ask a conductor to suggest agents for ambiguous tasks and summarise reports. You approve suggested tasks before they run.</p>
-            {conductor ? <p class="warning">The conductor receives ambiguous messages and report excerpts, which may contain code or private paths.</p>
-              : <p>{models.length ? 'Choose a model to turn this on.' : 'Add and test an API model in Agents to enable this.'}</p>}
-          </div>
-          <select aria-label="Smart Mode conductor" class="max-w-56 shrink-0" value={conductor}
-            disabled={!models.length && !conductor} onChange={e => edit({ conductor: e.currentTarget.value })}>
-            <option value="">Off · Local rules</option>
-            {conductor && !models.some(a => a.id === conductor) && <option value={conductor} disabled>Retest @{conductor}</option>}
-            {models.map(agent => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
-          </select>
-        </label>
         <div class="setting">
           <h3>Theme</h3>
           <div class="segmented" role="group" aria-label="Theme">

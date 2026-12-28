@@ -36,10 +36,16 @@ export function RunDrawer({ run, close }: { run: Run, close: () => void }) {
         <div class="flex items-center gap-4">
           <RunStatus status={run.status} />
           <Clock run={run} />
+          {active(run) && run.goal && <button type="button" class="button small"
+            onClick={() => call('goal.control', { id: run.id, action: run.goal?.phase === 'paused' ? 'resume' : 'pause' }).catch(e => setError(message(e)))}>
+            {run.goal.phase === 'paused' ? 'Resume' : 'Pause'}
+          </button>}
           {active(run) && <button class="button small ml-auto" disabled={stopping} onClick={stop}>
-            <Square size={12} />{stopping ? 'Stopping…' : 'Stop · Esc'}
+            <Square size={12} />{run.disconnectOnly && run.status === 'running' ? (stopping ? 'Disconnecting…' : 'Disconnect · Esc') : (stopping ? 'Stopping…' : 'Stop · Esc')}
           </button>}
         </div>
+        {run.disconnectOnly && <p class="warning">{run.submissionOnly ? 'Submission only.' : 'Waiting for a reply through the bridge.'} Disconnecting cannot cancel a task the service received. Check its status with the provider.</p>}
+        {run.goal && <p class="muted">Iteration {run.goal.iteration} · {run.goal.phase} · {run.goal.criteria.join(' · ')}</p>}
         <div class="run-task">{run.task}</div>
         {run.cwd && <code class="file-path">{run.cwd}</code>}
         {run.branch && <code class="file-path">{run.branch}</code>}

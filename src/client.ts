@@ -6,7 +6,8 @@ export const providers = {
   deepseek: 'DeepSeek', compatible: 'OpenAI compatible', 'compatible-local': 'OpenAI compatible (local)',
   webhook: 'HTTP webhook', 'webhook-local': 'HTTP webhook (local)',
   'mcp-http': 'MCP over HTTP', 'mcp-local': 'MCP over HTTP (local)',
-  suparagent: 'Suparagent', 'copilot-cloud': 'Copilot cloud', jules: 'Jules'
+  suparagent: 'Suparagent', 'chatgpt-dots': 'ChatGPT Dots · MCP bridge', 'grok-bot': 'Grok Bot · submit only',
+  'copilot-cloud': 'Copilot cloud · submit only', jules: 'Jules · submit only'
 }
 export type Provider = keyof typeof providers
 
@@ -39,6 +40,9 @@ export type Run = {
   task: string
   agent: string
   project: string
+  goal?: { iteration: number, phase: string, reason: string, criteria: string[] }
+  submissionOnly?: boolean
+  disconnectOnly?: boolean
   cwd: string
   branch: string
   started: number | null
@@ -65,6 +69,19 @@ export type Settings = {
   theme: 'dark' | 'light'
   dataDir: string
   conductor: string
+  brainTier?: string
+  brainSetup?: boolean
+  brainIdle?: number
+  maxPaidRuns?: number
+  maxGoalMinutes?: number
+  maxIterations?: number
+}
+
+export type Download = {tier: string, total: number, received: number, error: string, done: boolean}
+export type Brain = {
+  ramMiB: number, runtimeSize: number, runtime: boolean, recommended: string, model: string
+  awake: boolean, usedMiB: number, generating: boolean, download?: Download | null
+  tiers: {id: string, name: string, size: number, ram: string, context: number, installed: boolean, partial: number}[]
 }
 
 export type Project = {
@@ -83,7 +100,7 @@ export type ChatMessage = {
   runs: string[]
 }
 
-export type ChatReply = { kind: 'remote', token: string, text: string } | {
+export type ChatReply = {kind: 'plan', text: string, token: string, parallel: boolean} | { kind: 'remote', token: string, text: string } | {
   kind: 'propose'
   agent: string
   task: string
@@ -109,6 +126,7 @@ export function combinePaths(existing: string[], added: string[]) {
 }
 
 export type Workspace = {
+  brain: Brain
   agents: Agent[]
   settings: Settings
   projects: Project[]
@@ -172,6 +190,6 @@ export function agentStatus(agent: Pick<Agent, 'path' | 'error' | 'status'> & Pa
 
 // Only editable fields cross IPC. Saving a stale draft must not roll back other changes.
 export function preferenceChanges(settings: Settings, draft: Settings) {
-  const fields = ['theme', 'concurrency', 'perAgent', 'conductor'] as const
+  const fields = ['theme', 'concurrency', 'perAgent', 'conductor', 'brainTier', 'brainIdle', 'brainSetup', 'maxIterations', 'maxPaidRuns', 'maxGoalMinutes'] as const
   return Object.fromEntries(fields.filter(key => settings[key] !== draft[key]).map(key => [key, draft[key]]))
 }

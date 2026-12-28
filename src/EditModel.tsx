@@ -20,10 +20,10 @@ export function EditModel({ agent, close, saved }: {
   const local = provider === 'ollama' || provider.endsWith('-local')
   const cloud = provider === 'jules' || provider === 'copilot-cloud'
   const endpoint = provider.startsWith('compatible') || provider.startsWith('webhook') ||
-    provider.startsWith('mcp-') || provider === 'suparagent'
+    provider.startsWith('mcp-') || provider === 'suparagent' || provider === 'chatgpt-dots' || provider === 'grok-bot'
   const moved = endpoint && !!agent && model.split('|')[0].trim() !== agent.model?.split('|')[0].trim()
   const action = cloud || (endpoint && !provider.startsWith('compatible'))
-  const hint = cloud ? 'owner/repository@branch' : provider.startsWith('compatible') ? 'Base URL | model ID'
+  const hint = provider === 'chatgpt-dots' ? 'HTTPS bridge URL ending in /ask' : provider === 'grok-bot' ? 'Routine webhook URL' : cloud ? 'owner/repository@branch' : provider.startsWith('compatible') ? 'Base URL | model ID'
     : provider.startsWith('mcp-') ? 'Endpoint URL | tool name' : endpoint ? 'Endpoint URL'
     : local ? 'Model name from ollama list' : 'Exact model ID from your provider'
 
