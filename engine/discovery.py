@@ -48,10 +48,17 @@ class Discovery:
         ticket = self.scan_id = uuid.uuid4().hex
         items = self.manifests if self.custom else None
 
+        desktop = getattr(self, "fast_discovery", False)
+        background = self.post and (desktop or not refresh)
+        manifests = self.manifests
+
         def scan():
             start = time.monotonic()
             try:
-                found = agents.detect(items) if items is not None else agents.detect()
+                if desktop and not refresh:
+                    found = agents.paths_only(manifests)
+                else:
+                    found = agents.detect(items) if items is not None else agents.detect()
             except Exception:
                 found = None
 
@@ -64,13 +71,13 @@ class Discovery:
                 self.put("catalogV2", dict(rows=found or [], time=time.time(), revision=self.catalog_revision))
                 self.emit("profile.detection", {"ms": round((time.monotonic() - start) * 1000)})
                 self.emit("changed", {})
-            if self.post and not refresh:
+            if background:
                 self.post(done)
             else:
                 done()
             return found
 
-        if self.post and not refresh:
+        if background:
             threading.Thread(target=scan, daemon=True, name="agent-discovery").start()
         else:
             rows = scan()

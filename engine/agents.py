@@ -6,7 +6,8 @@ import shlex
 import shutil
 import subprocess
 import tempfile
-from concurrent.futures import ThreadPoolExecutor
+import time
+import threading
 from pathlib import Path
 
 from engine import registry
@@ -223,9 +224,28 @@ def runnable(items):
             and not m.get("preset") and not m.get("endpoint")]
 
 
+_probe_lock = threading.Lock()
+
+
+def paths_only(items):
+    # Even one Node or Electron version command can exceed the desktop's
+    # entire awake memory budget. Discovery at launch never starts a CLI.
+    result = []
+    for m in runnable(items):
+        path = locate(m["detect"])
+        result.append(entry(m) | dict(path=path, status="detected" if path else "not installed"))
+    return result
+
+
 def detect(items=None):
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        return list(pool.map(_probe, runnable(BUILTINS if items is None else items)))
+    results = []
+    with _probe_lock:
+        for m in runnable(BUILTINS if items is None else items):
+            row = _probe(m)
+            results.append(row)
+            if row.get("path"):
+                time.sleep(.2)
+    return results
 
 
 def install_command(m):

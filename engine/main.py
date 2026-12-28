@@ -47,6 +47,8 @@ def main():
     inbox = Queue(maxsize=128)
     service = Service(Path(sys.argv[1]), lambda method, params: send(method=method, params=params), inbox.put)
 
+    service.fast_discovery = True
+
     def read():
         for line in sys.stdin.buffer:
             inbox.put(line)
