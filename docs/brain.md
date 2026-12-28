@@ -47,7 +47,9 @@ The local run used Windows 11 x64, a Ryzen 5 5600H and 5,996 MiB usable RAM. The
 | After the fifth response | 16.4 MiB | 772.4 MiB |
 | One second after unloading to rules | 16.4 MiB | 0 MiB, process exited |
 
-The first response including model startup took 6.97 seconds. Four subsequent requests took 0.55–1.14 seconds each. In a separate run, a two-second idle timer also retired the server without an explicit unload. Earlier runs under different desktop load sampled 545.2–893.8 MiB for the server. These resident working sets include mapped pages and should be compared separately from whole-app private-memory measurements.
+Two integration checks also used the real model. A fresh Service workspace streamed `Hello!` in two chunks in 4.578 seconds, with a server working set of 840.2 MiB. Switching to rules stopped the server. Forgetting the conversation removed both stored messages. A second check launched the frozen worker over JSON-RPC in a temporary workspace. It streamed the same greeting in 4.44 seconds with 890.7 MiB resident. Rules mode then reported asleep with two messages and zero runs. Neither check used a hosted worker.
+
+In the five-request harness the first response including model startup took 6.97 seconds. Four subsequent requests took 0.55–1.14 seconds each. In a separate run, a two-second idle timer also retired the server without an explicit unload. Earlier runs under different desktop load sampled 545.2–893.8 MiB for the server. These resident working sets include mapped pages and should be compared separately from whole-app private-memory measurements.
 
 | Evaluation | Correct action and exact agent IDs | Limitations |
 | --- | ---: | --- |
@@ -57,6 +59,14 @@ The first response including model startup took 6.97 seconds. Four subsequent re
 | Connected provider | Unmeasured | No paid planner requests in this evaluation |
 
 The same examples were used during prompt and schema development. The initial JSON-only local run scored 2/33. The final run used example messages and a schema narrowed by named recipients and available evidence. It still asked unnecessary questions, sometimes confused split work with identical assignments, and once carried an example's logo wording into a clarification during the memory check. Treat the results as a development test, not a held-out accuracy estimate. The scorer checks the action and IDs, without rating the task wording or answer quality. It exercises the local model path directly, bypassing ordinary explicit routing and natural-language shortcuts. No agent was invoked by this evaluation.
+
+## How routing and goals differ
+
+The model may propose `route_task`, `split_task`, `run_agents`, `check_status`, `summarise_reports`, `ask_user` or `reply`. Exact addresses and common questions are resolved locally first. Generated assignments require approval. Malformed or ambiguous responses fall back to an agent choice. Only the user's own request can provide verification paths and commands. Report summaries quote stored facts with IDs. A missing report yields an explicit unknown.
+
+The retry controller uses deterministic checks, task keywords and evidence from the preceding iteration. A worker with a reviewed effort argument can change effort. With the built-in Codex template, mechanical tasks use low, standard tasks medium and difficult tasks high. A retry asks for high effort. The worker stays bound to the approved checkout and account. There is no price feed or automatic model comparison. Workers without a verified effort option receive a revised prompt at their existing settings.
+
+Provider planning is optional. CLI invocation references include [Codex non-interactive mode](https://developers.openai.com/codex/noninteractive), [Claude Code flags](https://code.claude.com/docs/en/cli-reference) and [Grok CLI scripting](https://docs.grok.com/build/cli/headless-scripting). This release has no live subscription-planner accuracy results. Planner output is validated even when the provider already supports structured responses.
 
 ## Reproduce
 

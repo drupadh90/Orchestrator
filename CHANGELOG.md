@@ -2,6 +2,15 @@
 
 This project follows semantic versioning. Changes are grouped by release.
 
+## 0.3.0 · Unreleased
+
+- Added local Qwen3 tiers and opt-in provider planning with structured actions, report citations and plan review. Downloads are separate from the installer.
+- Added isolated coding goals with explicit acceptance checks, bounded retries, progress, pause, stop and per-attempt evidence. Chat-only bots receive one request.
+- Fixed Codex edits on the tested Windows machine. Startup checks PATH without launching CLIs. Manual version probes run one at a time.
+- Added an optional ChatGPT Dots bridge and a submission-only Grok Bot webhook. Both await live verification. Claude Duet remains unsupported.
+- Checked six compatible API presets against loopback fixtures. Added a script to capture a real two-agent comparison.
+- Removed the unconfigured automatic updater. Updates use the manual release link and SHA256 verification.
+
 ## 0.2.0
 
 - Fixed Git discovery on filesystems where the parent search stops at a mount point. Broken repository markers still fail closed.

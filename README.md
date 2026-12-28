@@ -15,17 +15,35 @@ Ask your coding agents to solve the same problem. Open the reports side by side,
 
 **Windows x64 · MIT · Local-first · No Orchestrator account, cloud backend or telemetry**
 
+## Try the brain
+
+Start with `Goal: @codex create hello.txt with exactly "Hello Orchestrator"` in a disposable Git project. Review the check, approve the plan and open the run to inspect each attempt. Ask `What did Codex report?` to see the saved result with its ID. Review the diff before merging.
+
+| Planning mode | Model download | Estimated awake model RAM | Good for |
+| --- | ---: | ---: | --- |
+| Rules only · default | None | No server | Direct addresses, explicit goals, local report summaries |
+| Low-end · Qwen3 0.6B | 397 MB | 0.5–1 GB | Short questions and supervised routing |
+| Balanced · Qwen3 4B | 2.50 GB | 2.7–3.3 GB | Longer requests and splitting work |
+| Performance · Qwen3 8B | 5.03 GB | 5.4–6.2 GB | More complex local planning |
+| Connected provider | None through the app | Varies | Planning through a connected API or supported subscription CLI |
+
+Setup recommends a tier from system RAM. You can skip the download or switch later in **Settings → Brain**. The first local download adds a shared 27.8 MB Windows CPU runtime. The installer includes no model. The Low-end model scored **15/33** on a small routing evaluation. Review the task wording and use explicit addresses for important work. See [model evidence, memory and limitations](docs/brain.md).
+
+**Privacy.** Rules and local inference keep planning on this machine. Model downloads contact the file hosts. Choosing an external planner can send requests, project names, recent conversation and report excerpts to that provider. Workers still use their own accounts and permissions. **Forget conversation** clears chat in the current project, leaving its reports and logs intact.
+
 ## Demo
 
-**TODO for the maintainer · Comparison screenshot**
+With two signed-in coding CLIs, run this from the repository root in Windows PowerShell. It prepares a disposable project, asks before using either provider, and records the chat, reports and comparison after both agents produce independently verified changes.
 
-1. Create a disposable Git repository with a committed sample function and test. Connect two coding CLIs that can edit files. Use a workspace with no private projects or credentials visible.
-2. Send `@all add input validation and run the tests`. After both runs finish, open **Reports**, select both reports and choose **Compare**.
-3. Maximise the window and check that both diffs are visible and no private paths or prompts appear. Capture the window with Snipping Tool. Save the PNG as `docs/compare.png` and replace these steps with `![Two agent diffs side by side](docs/compare.png)`.
+```powershell
+.\scripts\demo.ps1 -Agents codex,claude -Scratch C:\OrchestratorDemo
+```
 
-**TODO for the maintainer · Demo GIF** — Record that same task from submission through comparison. Trim idle time, save as `docs/demo.gif` and replace this line with `![Submit a task and compare two runs](docs/demo.gif)`.
+[Capture prerequisites and safeguards](docs/demo.md) explain how to generate `docs/compare.png` and `docs/demo.gif`. This machine lacked Claude Code, so no two-agent recording is included.
 
 ## Download
+
+The links above point to the latest published release. The features described here include local 0.3.0 changes awaiting approval.
 
 Choose **Orchestrator-Setup.exe** for a per-user installation or **Orchestrator-Portable.exe** to run without installation. Both include the Python worker and use Windows WebView2. Install [Git for Windows](https://git-scm.com/downloads/win) and your preferred CLI separately. The portable launcher extracts its payload temporarily. Your workspace persists in local app data.
 
@@ -35,7 +53,7 @@ For manual verification, run `Get-FileHash .\Orchestrator-Setup.exe -Algorithm S
 
 ## First task
 
-1. Open **Agents**. Check the detected executable path and version. Sign in with the CLI's own tools, then click **Connect / Test**. This checks access or sends a short prompt. Provider charges may apply.
+1. Open **Agents**. Check the executable path. Select **Rescan PATH** for detailed version and login checks. Sign in with the CLI's own tools, then click **Connect / Test**. This checks access or sends a short prompt. Provider charges may apply.
 2. Click **Add project** and select a Git repository root with at least one commit. The project view shows the current branch, changes and recent commits.
 3. Send `@codex review the latest commit` in **Chat**, substituting your connected agent. Open the run for its live log, then review **Reports**.
 
@@ -47,18 +65,20 @@ Use **Ctrl+K** for commands, **Enter** to send, **Shift+Enter** for a newline an
 | --- | --- |
 | `@claude review the auth code` | Sends the task to the named connected agent. |
 | `Tell Codex to build a landing page` | Routes by name. Attach files, images or folders to include their absolute paths. |
-| `@all implement the new filter` | Gives every connected agent the same task. Each Git run starts on a separate branch from the same commit. |
+| `@all implement the new filter` | Shows a plan for every connected agent and waits for your approval. Each Git run starts on a separate branch from the same commit. |
 | `What did Grok report?` | Summarises stored reports for that agent in the selected project. |
 | `Summarise all agent reports from today` | Builds a digest for the local day. **Reports → Summarise all reports** covers all projects. |
-| `Fix the empty state` | Asks you to choose an agent. Optional Smart Mode suggests a task and agent for your approval. |
+| `Fix the empty state` | Asks for an agent or a more specific goal. A selected planner can propose a task for review. |
 
-The built-in router and local digest need no API key. **Settings → Smart Mode** can use a tested API model or Ollama to propose routing and suggest which reports to inspect first. The digest quotes stored reports with their run IDs. The selected conductor receives ambiguous prompts or report excerpts. Hosted agents and conductors have their own pricing, privacy terms and account requirements.
+The first task in a new Git project, multi-agent assignments and proposed checks require plan review. Parallel work is opt-in. Coding goals can retry against approved checks. Defaults are eight iterations per worker, eight paid attempts per goal and a 60-minute deadline. Chat and report bots get one message. **Disconnect** stops the local wait for remote submissions. An accepted task can still run on the provider.
+
+See [live bot results](docs/live-results.md) before configuring ChatGPT Dots or Grok Bot. Claude Duet has no verified inbound task route.
 
 ## Agent support
 
 See the [agent support matrix](docs/agents.md) for official interfaces, authentication, install links and verification status. A simulated test checks the adapter against a fixture. A live test exercises an actual installed tool. Check the entry for your agent before relying on a workflow.
 
-Use the [adapter guide](docs/adapters.md) to add a CLI profile, an OpenAI-compatible endpoint, a webhook, or an isolated file proposal model. See [protocols](docs/protocols.md) for MCP and ACP, including the optional local MCP server. [Local verification](docs/verification-0.2.0.md) distinguishes live outcomes from simulated responses.
+Use the [adapter guide](docs/adapters.md) to add a CLI profile, an OpenAI-compatible endpoint, a webhook, or an isolated file proposal model. See [protocols](docs/protocols.md) for MCP and ACP, including the optional local MCP server. [Local verification](docs/verification-0.3.0.md) distinguishes live outcomes from simulated responses.
 
 Edit a CLI command under **Settings → Agent commands** or connect a custom executable. **Chat-only API models** return text and cannot edit local files. Only explicitly configured file proposals and file-capable local tools can write inside an isolated checkout. See the [provider contracts](docs/providers.md) and [usage guide](docs/usage.md).
 
@@ -70,7 +90,7 @@ Edit a CLI command under **Settings → Agent commands** or connect a custom exe
 - Push, merge and discard each require a fresh review and explicit confirmation. Push targets the run branch on `origin`. Discard removes the isolated worktree, including uncommitted edits. Committed branch history remains. Patches over 1 MiB, unsafe links and other ambiguous Git states require manual review in Git.
 - Worktrees separate edits. They do not sandbox external tools. A CLI can use its own permissions, network and credentials. Only use trusted agents, projects and configuration files. Reference paths can disclose local names to providers.
 - API credentials are stored through Rust in Windows Credential Manager. The Python worker receives them in memory for model requests. Configuration exports omit keys and environment values. Never put secrets in commands, prompts or custom environment fields. External CLI output can contain sensitive information.
-- SQLite history and full logs live under `%LOCALAPPDATA%\org.orchestrator.desktop` by default. **Switch folder** opens another workspace and leaves the previous data in place. The UI displays a bounded log tail. The worker shuts down after 60 seconds of inactivity. Minimise to release the main webview and reopen from the tray.
+- SQLite history and full logs live under `%LOCALAPPDATA%\org.orchestrator.desktop` by default. **Switch folder** opens another workspace and leaves the previous data in place. The UI displays a bounded log tail. The model unloads after 60 idle seconds by default. The worker retires after another idle minute when it has no active work. Minimise to release the main webview and reopen from the tray.
 
 ## Build from source
 
@@ -95,7 +115,7 @@ python scripts/checksums.py --check
 python scripts/smoke.py release/Orchestrator-Portable.exe --idle
 ```
 
-The build puts both executables in `release\`. The Tauri shell embeds the Preact UI and supervises the frozen Python 3.12 worker over [stdio JSON-RPC](docs/ipc.md). Development uses bundled Vite assets without a local server. Restart after edits. The runtime display name comes from `productName` in `src-tauri/tauri.conf.json`. See [testing](docs/testing.md), [release instructions](docs/releasing.md) and [measured results](docs/verification-0.2.0.md).
+The build puts both executables in `release\`. The Tauri shell embeds the Preact UI and supervises the frozen Python 3.12 worker over [stdio JSON-RPC](docs/ipc.md). Development uses bundled Vite assets without a local server. Restart after edits. The runtime display name comes from `productName` in `src-tauri/tauri.conf.json`. See [testing](docs/testing.md), [release instructions](docs/releasing.md) and [measured results](docs/verification-0.3.0.md).
 
 ## FAQ
 

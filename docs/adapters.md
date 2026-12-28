@@ -28,7 +28,7 @@ For an example, copy [the Antigravity profile](../adapters/agy.json), change the
 
 Under **API model** select a native provider and enter a model ID. For **OpenAI compatible** enter a base URL and model separated by a vertical bar in the existing model field. For example, `https://api.groq.com/openai/v1 | your-model`. The worker appends `/chat/completions`. Use **OpenAI compatible (local)** for a keyless server, for example `http://127.0.0.1:1234/v1 | your-model`. Substitute a model served by your deployment. See [provider contracts](providers.md) for the native formats.
 
-These connections are chat-only by default. The API receives the prompt and any paths included in it. It cannot read the referenced files. Smart Mode accepts tested text models only. External task routes and file proposal profiles cannot be conductors.
+These connections are chat-only by default. The API receives the prompt and any paths included in it. It cannot read the referenced files. The provider brain accepts connected text models and supported subscription CLIs. External task routes and file proposal profiles cannot be conductors.
 
 ### Opt into file proposals
 

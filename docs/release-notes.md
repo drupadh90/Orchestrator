@@ -1,5 +1,9 @@
 Orchestrator is a local Windows desktop app for running coding agents in isolated Git worktrees. Review reports and diffs side by side, then choose which changes to keep.
 
+## Planning and verification
+
+Start with rules only or choose a [local model](https://github.com/drupadh90/Orchestrator/blob/main/docs/brain.md) in Settings. Model downloads are separate. Review proposed tasks and project checks before running them. Hosted planners and agents can receive private data and incur charges. The [live results](https://github.com/drupadh90/Orchestrator/blob/main/docs/live-results.md) cover the Codex sandbox change and current bot limitations.
+
 ## Which file should I download?
 
 - **Orchestrator-Setup.exe** installs the app for your Windows account. Choose this for everyday use.

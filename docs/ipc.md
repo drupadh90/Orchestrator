@@ -15,15 +15,18 @@ Numeric ids increase per shell session. Each response has exactly one of result 
 | Method | Params | Returns |
 | --- | --- | --- |
 | hello (internal) | {} | protocol 1 |
-| bootstrap | rescan? boolean | agents, projects, runs, reports, settings |
+| bootstrap | rescan? boolean | agents, projects, runs, reports, messages, brain, settings |
 | prepare (internal) | {} | true when the worker is ready. The first bootstrap schedules detection in the background |
-| settings.save | any of concurrency, perAgent (1–16), theme (dark or light), project (registered path), conductor (model id or empty string) | effective settings |
+| settings.save | any of concurrency, perAgent (1–16), theme (dark or light), project (registered path), conductor (eligible ID or empty), brainTier, brainSetup, brainIdle, maxIterations, maxPaidRuns, maxGoalMinutes | effective settings |
 | agent.save | id? for edit, name, template, env? as a string map, or type api with name, provider and model | agent with connected reset |
 | agent.test | id, approvedRegistration matching the reviewed registration command when required | run for a short prompt, an access check, or MCP discovery |
 | agent.plan | id | trusted package command, executable, source URL and one-use token |
 | agent.install | id, token, confirmed true | queued, stoppable PTY installation after native confirmation |
 | project.add | path | project including Git state and recent commit subjects |
-| chat | prompt, project, refs array, optional agent, confirmInPlace, remoteToken | pick, propose, confirm, remote, runs or summary result with text |
+| chat | prompt, project, refs array, optional agent, confirmInPlace, remoteToken, planToken, parallel | pick, propose, confirm, remote, plan, runs or summary |
+| brain.manage | action (status, download, cancel, delete or unload), tier as applicable, confirmed true for downloads and deletion | model state |
+| brain.forget | confirmed true, no active tasks | true after deleting the selected conversation |
+| goal.control | id, action (pause, resume or stop) | run with goal state |
 | settings.location | path to an empty directory or previous workspace | selected workspace settings |
 | config.export | path to a new JSON file | null |
 | config.import | path to a trusted JSON file, confirmed true | null |
@@ -34,6 +37,8 @@ Numeric ids increase per shell session. Each response has exactly one of result 
 | report.diff | id | diff text, token, canMerge, canPush, canDiscard, canKeep |
 | report.action | id, token, action (merge, push, discard, keep), confirmed true | outcome text |
 
+A plan token is single-use. Approval must repeat the prompt, project and references before expiry. The engine checks agent bindings, settings, manifest revision and Git baseline again. A new proposal never carries merge, push, discard or credential authority. A submitted remote job may continue after local disconnection.
+
 ## Records
 
 A run has string id, taskId, task, agent, project, cwd and branch. A connection check has test true and an empty project. Started and finished times are nullable Unix seconds. Status is queued, running, stopped, failed or succeeded. An error string carries failure detail. Runs competing for one task share taskId and have individual id values. Reports reuse the run id and include summary, tests, files, stat, duration in seconds and disposition. A timing or terminal error never counts as a passing test.
@@ -42,6 +47,9 @@ A run has string id, taskId, task, agent, project, cwd and branch. A connection 
 
 | Direction | Method | Object fields |
 | --- | --- | --- |
+| Worker to shell | brain.busy | active during inference, model residency and transfers |
+| Worker to webview via shell | brain.progress, brain.state | transfer status or full model state |
+| Worker to webview via shell | brain.token | incremental reply or clarification text |
 | Worker to shell | busy | active boolean protects the session from idle timeout |
 | Worker to shell | pty.start | id, absolute cwd, absolute new log, argv array starting with an absolute executable path, env map |
 | Worker to shell | pty.stop | id |
@@ -56,6 +64,6 @@ Worker notifications are never accepted as public webview methods. The shell log
 
 ## Native-only commands
 
-The frontend calls `store_key` with id, provider and key. Only `has_key` and `remove_key` are exposed for managing an existing entry by id and provider. No frontend command retrieves a stored key. The worker requests credentials on demand for a queued model call or conductor request. Keyless loopback providers skip key lookup. For configurable endpoints use the returned credentialId in place of id. It binds the vault account to the provider, agent and destination. An ambiguous Smart Mode suggestion carries agent and task. The user must submit a new addressed chat request to execute it.
+The frontend calls `store_key` with id, provider and key. Only `has_key` and `remove_key` are exposed for managing an existing entry by id and provider. No frontend command retrieves a stored key. The worker requests credentials on demand for a queued model call or conductor request. Keyless loopback providers skip key lookup. For configurable endpoints use the returned credentialId in place of id. It binds the vault account to the provider, agent and destination. A legacy provider suggestion carries agent and task. The user must submit a new addressed chat request to execute it.
 
 `open_link` accepts an HTTPS URL, including the GitHub releases page. The dialog plugin handles local file and folder selection.

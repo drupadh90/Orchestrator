@@ -1,6 +1,6 @@
-# Orchestrator v0.2.0 local verification
+# Historical verification for Orchestrator v0.2.0
 
-Measured on 27 December 2026. These results apply to the local x64 GNU build. The [release workflow](../.github/workflows/release.yml) builds with MSVC and generates its own checksums. No tag or public release was created during verification.
+Measured on 27 December 2026. These results apply to the local x64 GNU build. The [release workflow](../.github/workflows/release.yml) builds with MSVC and generates its own checksums. The subsequent v0.2.0 release was published. See [the 0.3.0 report](verification-0.3.0.md) for the current local build.
 
 ## Environment
 
@@ -11,7 +11,7 @@ Windows 11 Home Single Language, build 26300, AMD Ryzen 5 5600H with six cores a
 | Check | Baseline at `0b9b1da` | Local v0.2.0 result |
 | --- | --- | --- |
 | Python on Windows | 190 passed | 337 passed, 0 failed, 0 skipped |
-| Python on Linux | 187 passed, 2 failed, 1 skipped, supplied externally | No Linux runtime was available. The tag workflow requires the Ubuntu test job to pass before publishing. |
+| Python on Linux | 187 passed, 2 failed, 1 skipped, supplied externally | Ubuntu release workflow passed 335 tests with 2 skipped. |
 | Vitest | 19 passed | 19 passed across four files |
 | Production UI | 168 KB reported externally | TypeScript and Vite passed. Seven files total 157,236 bytes before compression. |
 | Rust | 9 passed, 1 opt-in test ignored | Cargo check passed. 9 standard tests passed, 1 ignored by default. That opt-in credential test also passed separately. |
@@ -22,16 +22,16 @@ The routing check combined each ID, printed name and alias with `@name hello`, `
 ## Fixes and release checks
 
 1. **Non-Git folders.** The engine accepts the stable Git error prefix and checks for a repository marker first. The alternate mount-point wording and a damaged marker are both covered on Windows. There was no WSL installation or Linux container runtime here.
-2. **Downloads.** The [README](../README.md) uses direct stable filenames for setup and portable, with prerequisites under the main link. They require the first public release with these asset names.
+2. **Downloads.** The [README](../README.md) uses direct stable filenames for setup and portable, with prerequisites under the main link. Stable downloads were confirmed after publication.
 3. **Installer.** Five offline release checks passed. The PowerShell pipeline downloaded from a localhost fixture, hashed the bytes and reached an intercepted launch only for the matching file. Mismatched, missing and duplicate checksum entries prevented launch. The asset checker also rejected an altered portable file and an empty installer.
-4. **Release automation.** Both executable hashes were verified locally. The tag workflow requires Linux and Windows checks and uses the [release notes template](release-notes.md). GitHub Actions, remote downloads and signed updates remain unverified.
-5. **README proof.** No real comparison image was available. The Demo section includes capture steps and placeholders for the PNG and GIF.
+4. **Release automation.** Both executable hashes were verified locally. The tag workflow requires Linux and Windows checks and uses the [release notes template](release-notes.md). The release workflow succeeded. Signed updates were not configured.
+5. **README proof.** No real comparison image was available. See the [current capture script](demo.md).
 6. **Measurements.** Earlier results are retained in [historical verification](verification.md). Current results follow below.
 7. **Startup.** The shell starts the frozen worker in parallel with WebView2. First bootstrap returns the catalog immediately, with an asynchronous scan and a 15-minute cache. A manual rescan invalidates the cache.
 
 ## Installed agents and other interfaces
 
-See the [generated per-profile matrix](agents.md) for all 66 entries, official references, dates, capabilities and limitations. Only one is marked tested-live. Fifty are tested-fake, six untested, and nine unsupported. The catalog includes model presets, protocol families and unavailable tools. It is not a count of connected coding agents.
+The [v0.2.0 matrix](https://github.com/drupadh90/Orchestrator/blob/v0.2.0/docs/agents.md) had 66 entries. One was marked tested-live, fifty tested-fake, six untested and nine unsupported. The catalog includes model presets, protocol families and unavailable tools. It is not a count of connected coding agents.
 
 The live trials used the adapter arguments and Git isolation code in an empty disposable repository. Each CLI was asked to create only `hello.txt` containing the exact ASCII bytes `Hello Orchestrator` with no newline, then report. Original checkouts stayed clean. These were CLI trials, separate from the desktop startup check.
 
@@ -53,7 +53,7 @@ Offline tests covered 29 CLI profiles, seven ACP profiles and a personal JSONL c
 | `Orchestrator-Setup.exe` | 10,487,472 | `0434bc055a750cf5f52023eda4bc810fc4815ed9980cdd27ed86d84c9ac85b7e` |
 | `Orchestrator-Portable.exe` | 13,446,687 | `a6d5d9586f5a9937a8f2d7dbd8e2a3ca9a777c7e8a6731285fc42aba7f9b39be` |
 
-The GNU linker emitted a Windows resource warning about multiple non-default manifests. Both packages built and passed the checksum check. Setup opened, became responsive and was closed without installing. An installed desktop session and an uninstall were not tested.
+The GNU linker emitted a Windows resource warning about multiple non-default manifests. Both packages built and passed the checksum check. Setup opened, became responsive and was closed without installing. The public v0.2.0 installer was subsequently installed, launched and removed on Windows. See the 0.3.0 report.
 
 ### Time to the first workspace response
 

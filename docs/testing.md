@@ -2,6 +2,8 @@
 
 Run these PowerShell commands in the repository root. Use a Windows desktop session with WebView2, Git, Python 3.12, Node.js with npm, and a working Rust Windows toolchain. The packaging script also needs NSIS, which Tauri normally stages during an NSIS build.
 
+See [the current measurement report](verification-0.3.0.md) for observed results, [model evidence](brain.md) for routing scores and [live trials](live-results.md) for the difference between a receipt, a reply and a verified edit.
+
 ## Local checks
 
 ```powershell
@@ -13,6 +15,10 @@ python -m pytest -q
 npm test
 npm run build
 python scripts/freeze.py
+python scripts/probe_engine.py
+python scripts/probe_routing.py
+python scripts/brain_eval.py
+python scripts/agents.py --check
 cargo test --locked --manifest-path src-tauri/Cargo.toml
 cargo build --locked --manifest-path src-tauri/Cargo.toml
 ```
@@ -79,5 +85,5 @@ Inspect **connection.status** and the diagnostic run log. This checks a short co
 1. In a clean Windows test account, open the setup executable in `release`. Verify the installer appears, complete installation and launch the installed app. Repeat the smoke check against the installed application executable, not the installer.
 2. Follow the [usage guide](usage.md) in a disposable Git project. Check keyboard navigation, attachment paths, project switching, Stop and tray restoration. Test both themes and resize to the minimum window.
 3. With two authorised tools, submit one comparison task. Verify separate branches, an unchanged original checkout, the approvals shown in **Review diff** and **Compare**, and rejection after a post-review edit. Use only a disposable local remote for push testing.
-4. Export settings to a new file, inspect it for secrets, then import into a separate test workspace. Verify that environment values and keys were excluded, imported connections need a test and Smart Mode is off.
+4. Export settings to a new file, inspect it for secrets, then import into a separate test workspace. Verify that environment values and keys were excluded, imported connections need a test and the brain defaults to rules.
 5. Confirm **View releases** opens the project’s latest release and does not begin an installation.
