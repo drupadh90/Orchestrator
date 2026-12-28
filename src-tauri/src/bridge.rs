@@ -185,29 +185,32 @@ impl Bridge {
             let mut waiting = HashMap::<u64, Sender<Reply>>::new();
             let mut busy = false;
             let mut serving_mcp = false;
+            let mut brain_busy = false;
             let mut first_view = true;
             let mut last = Instant::now();
             loop {
-                let message = if worker.is_none() || serving_mcp || busy || !waiting.is_empty() {
-                    match rx.recv() {
-                        Ok(v) => v,
-                        Err(_) => break,
-                    }
-                } else {
-                    match rx.recv_timeout(Duration::from_secs(60)) {
-                        Ok(v) => v,
-                        Err(mpsc::RecvTimeoutError::Timeout) => {
-                            worker.take();
-                            let stats = measure(&app);
-                            if diagnostic() {
-                                record(&app, "idle", stats);
-                                app.exit(0)
-                            }
-                            continue;
+                let message =
+                    if worker.is_none() || serving_mcp || brain_busy || busy || !waiting.is_empty()
+                    {
+                        match rx.recv() {
+                            Ok(v) => v,
+                            Err(_) => break,
                         }
-                        Err(_) => break,
-                    }
-                };
+                    } else {
+                        match rx.recv_timeout(Duration::from_secs(60)) {
+                            Ok(v) => v,
+                            Err(mpsc::RecvTimeoutError::Timeout) => {
+                                worker.take();
+                                let stats = measure(&app);
+                                if diagnostic() {
+                                    record(&app, "idle", stats);
+                                    app.exit(0)
+                                }
+                                continue;
+                            }
+                            Err(_) => break,
+                        }
+                    };
                 match message {
                     Message::Quit => break,
                     Message::Notify(g, method, params) if g == generation => {
@@ -268,6 +271,7 @@ impl Bridge {
                         worker.take();
                         busy = false;
                         serving_mcp = false;
+                        brain_busy = false;
                         for (_, reply) in waiting.drain() {
                             let _ = reply.send(Err("Worker disconnected".into()));
                         }
@@ -360,7 +364,11 @@ impl Bridge {
                                 }
                                 "profile.detection" => record(&app, "detection", body),
                                 "busy" => busy = body["active"].as_bool().unwrap_or(true),
-                                "changed" | "output" => {
+                                "brain.busy" => {
+                                    brain_busy = body["active"].as_bool().unwrap_or(false)
+                                }
+                                "brain.progress" | "brain.state" | "brain.token" | "changed"
+                                | "output" => {
                                     let _ = app.emit(method, body);
                                 }
                                 _ => {}

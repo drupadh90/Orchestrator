@@ -119,6 +119,8 @@ class Runs:
                    error="", test=not project, refs=refs or [])
         if agent.get("provider"):
             run["provider"] = agent["provider"]
+            run["submissionOnly"] = agent["provider"] in {"grok-bot", "copilot-cloud", "jules"}
+            run["disconnectOnly"] = run["submissionOnly"] or agent["provider"] == "chatgpt-dots"
         self.store(run)
         return run
 
@@ -146,6 +148,8 @@ class Runs:
             if check["error"] or check["git"] or check["path"] != run["project"]:
                 raise ValueError("Project changed after confirmation. Review the folder again.")
             run["cwd"] = run["project"]
+        elif run.get("goal") and run["cwd"]:
+            self.goal_resume(run)
         else:
             run.update(projects.isolate(self.root, run))
         if agent.get("register"):
@@ -161,7 +165,7 @@ class Runs:
 
     def start_agent(self, run, agent):
         log = self.log(run)
-        prompt = run["task"]
+        prompt = run.get("goalPrompt", run["task"])
         if run["refs"]:
             prompt += "\n\nRead-only reference paths:\n" + "\n".join(run["refs"])
         if agent["type"] == "api":
@@ -169,6 +173,7 @@ class Runs:
         spec = self.manifests.get(agent["id"], {})
         protocol = spec.get("kind") in ("acp", "mcp")
         cmd = agents.argv(agent["template"], prompt, run["cwd"], spec.get("model", ""), protocol)
+        cmd = self.goal_command(run, cmd)
         if protocol:
             return self.protocol_run(run, spec, cmd, prompt)
         if spec.get("extract") == "last-message" and agent["template"] == spec["template"]:
@@ -187,14 +192,19 @@ class Runs:
                 continue
             if run.get("inPlace") and any(r["project"] == run["project"] for r in running):
                 continue
-            run.update(status="running", started=time.time())
+            if run.get("serialGroup") and any(r["taskId"] == run["taskId"] for r in running):
+                continue
+            if not self.goal_ready(run, running):
+                continue
+            run.update(status="running", started=run["started"] or time.time())
             self.store(run)
             try:
                 self.launch(run)
                 running.append(run)
             except Exception as exc:
                 self.finish(run, dict(code=-1, error=str(exc)))
-        self.emit("busy", {"active": bool(running)})
+        self.emit("busy", {"active": bool(running) or any(r.get("goal", {}).get("phase") == "paused"
+                                                         for r in self.list_runs(active=True))})
         self.emit("changed", {})
 
     def finish(self, run, result):
@@ -223,12 +233,16 @@ class Runs:
         error = result.get("error") or ""
         if status == "failed" and not error:
             error = output[-3000:] or f"Agent exited with code {code}"
+        if status == "stopped" and run.get("disconnectOnly") and run.get("started"):
+            error = "Disconnected locally. Check the provider. Remote cancellation is not available."
         if run.get("install"):
             self.put("catalogV2", {})
             self.scan_id = None
             self.discover()
         elif run["test"]:
             expected = "Suparagent thread access verified" if run.get("provider") == "suparagent" else "OK"
+            if run.get("provider") == "grok-bot":
+                expected = "Grok Bot accepted the test webhook. Check its chat for the outcome."
             reply = output.strip()
             if spec.get("extract") == "terminal-tail" and reply:
                 # CLI progress and banners may precede the exact final reply.
@@ -242,6 +256,11 @@ class Runs:
         run.update(status=status, finished=time.time(), error=error)
         self.store(run)
         self.record_report(run)
+        self.goal_finished(run)
+        if not run.get("goal") and not run["test"] and not run.get("install"):
+            report = self.get_report(run["id"])
+            excerpt = " ".join(report["summary"].split())[:460]
+            self.message(run["project"], "assistant", f"@{run['agent']} [{run['id']}] · {status}\n{excerpt}", [run["id"]])
         if run["test"]:
             self.emit("test.result", dict(id=run["id"], agent=run["agent"], status=status))
 
@@ -251,7 +270,10 @@ class Runs:
         if method == "agent.test":
             if p["id"].startswith("!"):
                 raise ValueError("Correct the invalid manifest and rescan")
-            registration = self.agent(p["id"]).get("register")
+            agent = self.agent(p["id"])
+            if agent.get("provider") == "grok-bot" and p.get("confirmedWebhook") is not True:
+                raise ValueError("Confirm sending a real Grok Bot webhook first")
+            registration = agent.get("register")
             if registration and registration != p.get("approvedRegistration"):
                 raise ValueError("Confirm registration of the test directory first")
             run = self.create_run(p["id"])
@@ -264,6 +286,8 @@ class Runs:
         if method == "run.log":
             return tail(self.log(run))
         if method == "run.stop":
+            if self.goal_stop(run):
+                return
             if run["id"] in self.requests:
                 self.stop_model(run)
             elif run["status"] == "running":
@@ -272,6 +296,8 @@ class Runs:
                 self.finish(run, {"stopped": True})
                 self.dispatch()
         if method == "pty.exit" and run["status"] == "running":
+            if self.goal_checked(run, p):
+                return
             if run.pop("registering", False):
                 self.store(run)
                 if p.get("code") == 0 and not p.get("stopped") and not p.get("error"):

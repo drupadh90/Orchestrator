@@ -38,9 +38,12 @@ def repo(tmp_path):
 def test_queue_worktrees_and_refs(repo, chat):
     svc, events = chat
     path = svc.project_add(str(repo))["path"]
-    args = {"project": path, "refs": [str(repo / "base")]}
+    args = {"project": path, "refs": [(repo / "base").as_posix()]}
     assert svc.chat(dict(args, prompt="Write a test"))["kind"] == "pick"
-    runs = svc.chat(dict(args, prompt="@all Write a test"))["runs"]
+    request = dict(args, prompt="@all Write a test")
+    review = svc.chat(request)
+    assert review["kind"] == "plan" and not svc.list_runs()
+    runs = svc.chat(dict(request, planToken=review["token"]))["runs"]
     assert [r["status"] for r in runs] == ["running", "queued"]
     spec = next(p for m, p in events if m == "pty.start")
     assert str(repo / "base") in spec["argv"][-1]
@@ -51,11 +54,15 @@ def test_queue_worktrees_and_refs(repo, chat):
     assert second["cwd"] != spec["cwd"]
     assert (Path(second["cwd"]) / "base").read_text() == "original"
     assert (repo / "base").read_text() == "original"
-    assert len(svc.messages()) == 2
+    assert len(svc.messages()) == 3
+    assert svc.messages()[-1]["runs"] == [runs[0]["id"]]
+    assert runs[0]["id"] in svc.messages()[-1]["text"]
 
 
-def test_in_place_requires_explicit_consent(chat, tmp_path):
+@pytest.mark.parametrize("tier", ["rules", "low"])
+def test_in_place_requires_explicit_consent(chat, tmp_path, tier):
     svc, events = chat
+    svc.save({"brainTier": tier})
     folder = tmp_path / "plain"
     folder.mkdir()
     path = svc.project_add(str(folder))["path"]
@@ -91,3 +98,14 @@ def test_registration_requires_review_and_never_starts_after_failure(chat, repo,
     svc.call("pty.exit", dict(id=run["id"], **outcome))
     assert len([1 for name, _ in events if name == "pty.start"]) == 1
     assert svc.get_report(run["id"])["status"] == ("stopped" if outcome.get("stopped") else "failed")
+
+
+def test_rules_setup_reviews_first_project_before_direct_routing(chat, repo):
+    svc, _ = chat
+    path = svc.project_add(str(repo))["path"]
+    svc.save({"brainSetup": True, "brainTier": "rules"})
+    request = dict(project=path, prompt="@one review")
+    review = svc.chat(request)
+    assert review["kind"] == "plan" and not svc.list_runs()
+    assert svc.chat(dict(request, planToken=review["token"]))["kind"] == "runs"
+    assert svc.chat(request)["kind"] == "runs"

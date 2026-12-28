@@ -2,7 +2,6 @@
 import json
 import threading
 import time
-from engine import remote
 import uuid
 from concurrent.futures import Future
 
@@ -37,6 +36,7 @@ class Models:
         self.requests = {}
 
     def save_model(self, p):
+        from engine import remote
         from engine.providers import PROVIDERS
         if set(p) - {"type", "name", "provider", "model", "id"}:
             raise ValueError("Model metadata cannot include credentials")
@@ -70,6 +70,7 @@ class Models:
         return self.agent(key)
 
     def request_model(self, agent, prompt, done, run_id=None):
+        from engine import remote
         request = run_id or uuid.uuid4().hex
         if len(self.requests) >= 18:
             raise ValueError("Too many pending model requests")
@@ -81,6 +82,7 @@ class Models:
 
     def authorize(self, params):
         """A credential reply never passes through the webview, event log or SQLite."""
+        from engine import remote
         request = params["request"]
         pending = self.requests.get(request)
         if not pending:
@@ -223,10 +225,11 @@ class Models:
         self.dispatch()
 
     def conduct(self, prompt, transform, fallback):
-        agent = self.agent(self.settings()["conductor"])
-        if agent.get("remoteAction") or not agent["connected"]:
-            raise ValueError("Select a connected chat-only conductor")
         future = Future()
+        agent = next((a for a in self.catalog() if a["id"] == self.settings()["conductor"]), None)
+        if not agent or agent.get("remoteAction") or not agent["connected"] or agent["type"] != "api":
+            future.set_result(fallback("The selected provider is unavailable"))
+            return future
 
         def complete(output, error):
             try:
@@ -239,7 +242,10 @@ class Models:
             except Exception as exc:
                 future.set_exception(exc)
 
-        self.request_model(agent, prompt, complete)
+        try:
+            self.request_model(agent, prompt, complete)
+        except (OSError, ValueError, RuntimeError) as exc:
+            complete("", str(exc))
         return future
 
     def propose(self, text, available):
@@ -261,7 +267,9 @@ class Models:
 
     def summarize(self, p, finish=lambda text: text):
         local = self.summary(p)
-        if not self.settings()["conductor"]:
+        conductor = self.settings()["conductor"]
+        if not conductor or self.settings()["brainTier"] != "provider" or not any(
+                a["id"] == conductor and a["type"] == "api" and a["connected"] for a in self.catalog()):
             return finish(local)
         rows = {row["id"]: row for row in self.summary_rows(p)[:300]}
         if not rows:

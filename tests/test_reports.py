@@ -15,7 +15,10 @@ def complete(svc, run, body):
 def test_review_and_keep(chat, repo):
     svc, events = chat
     path = svc.project_add(str(repo))["path"]
-    first, second = svc.chat({"prompt": "@all improve", "project": path})["runs"]
+    request = {"prompt": "@all improve", "project": path}
+    plan = svc.chat(request)
+    assert plan["kind"] == "plan" and not svc.list_runs()
+    first, second = svc.chat(dict(request, planToken=plan["token"]))["runs"]
     complete(svc, first, "version-one")
     complete(svc, second, "version-two")
     key = first["id"]

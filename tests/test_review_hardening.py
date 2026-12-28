@@ -12,7 +12,10 @@ from test_review import checkout
 def test_queue_keeps_submitted_commit_and_branch(chat, repo):
     svc, _ = chat
     path = svc.project_add(str(repo))["path"]
-    one, two = svc.chat(dict(project=path, prompt="@all compare"))["runs"]
+    request = dict(project=path, prompt="@all compare")
+    plan = svc.chat(request)
+    assert plan["kind"] == "plan" and not svc.list_runs()
+    one, two = svc.chat(dict(request, planToken=plan["token"]))["runs"]
     git(repo, "switch", "-c", "later")
     (repo / "base").write_text("updated")
     git(repo, "commit", "-am", "later")
