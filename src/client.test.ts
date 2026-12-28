@@ -60,6 +60,15 @@ describe('settings changes', () => {
     expect(preferenceChanges(initial, enabled)).toEqual({ conductor: 'reviewer' })
     expect(preferenceChanges(enabled, initial)).toEqual({ conductor: '' })
   })
+  it('clears the provider when switching to an on-device brain', () => {
+    const hosted = { ...initial, brainTier: 'provider', conductor: 'reviewer', brainSetup: true } as const
+    const local = { ...hosted, brainTier: 'low', conductor: '', brainIdle: 90 } as const
+    expect(preferenceChanges(hosted, local)).toEqual({ brainTier: 'low', conductor: '', brainIdle: 90 })
+  })
+  it('preserves a zero paid budget and keeps queue and goal limits separate', () => {
+    const draft = { ...initial, maxPaidRuns: 0, maxIterations: 2, maxGoalMinutes: 5 }
+    expect(preferenceChanges(initial, draft)).toEqual({ maxPaidRuns: 0, maxIterations: 2, maxGoalMinutes: 5 })
+  })
   it('only sends edited values and excludes the database path', () => {
     expect(preferenceChanges(initial, { ...initial, dataDir: '/elsewhere', concurrency: 3, theme: 'light' }))
       .toEqual({ concurrency: 3, theme: 'light' })
