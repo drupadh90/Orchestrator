@@ -49,7 +49,7 @@ def test_project_cannot_shadow_path(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("agent,expected", [
-    ("codex", ["exec", "--sandbox", "workspace-write"]),
+    ("codex", ["exec", "--cd", "{cwd}", "--sandbox", "workspace-write", "-c", "features.prefer_mxc=true"]),
     ("claude", ["-p"]),
 ])
 def test_builtins_run_fake_cli_scripts(monkeypatch, tmp_path, agent, expected):
@@ -81,7 +81,7 @@ def test_builtins_run_fake_cli_scripts(monkeypatch, tmp_path, agent, expected):
     assert Path(command[0]).is_absolute()
     assert Path(command[0]).suffix.lower() not in (".cmd", ".bat")
     result = subprocess.check_output(command, cwd=tmp_path, timeout=10)
-    assert json.loads(result) == [*expected, prompt]
+    assert json.loads(result) == [*(str(tmp_path) if part == "{cwd}" else part for part in expected), prompt]
 
 
 def test_custom_script_receives_one_cwd_and_one_prompt(tmp_path):

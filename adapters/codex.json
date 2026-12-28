@@ -19,7 +19,8 @@
     "@openai/codex"
   ],
   "auth": "own-login",
-  "template": "codex exec --sandbox workspace-write {prompt}",
+  "template": "codex exec --cd {cwd} --sandbox workspace-write -c features.prefer_mxc=true {prompt}",
+  "effort": "-c model_reasoning_effort={effort}",
   "stream": "plain",
   "extract": "last-message",
   "cancel": "process-tree",
@@ -29,10 +30,10 @@
     "terminal",
     "reports"
   ],
-  "source": "https://developers.openai.com/codex/cli/",
-  "checked": "2026-12-27",
-  "status": "tested-fake",
-  "notes": "Verified local codex-cli 0.178.0 help. Both live worktree runs reported a read-only sandbox despite requesting workspace-write. Neither created hello.txt.",
+  "source": "https://developers.openai.com/codex/windows",
+  "checked": "2026-12-28",
+  "status": "tested-live",
+  "notes": "Codex 0.178.0 wrote the requested 18 bytes to hello.txt in an isolated Windows worktree. Uses explicit --cd and prefers the supported Windows MXC sandbox with managed fallback. Approval remained on-request. Overrides saved before this change may need resetting.",
   "login": [
     "codex",
     "login",
