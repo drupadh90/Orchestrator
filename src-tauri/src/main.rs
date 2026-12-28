@@ -50,6 +50,34 @@ async fn rpc(
         .map_err(|e| e.to_string())?
 }
 
+/// Let WebView2 release inactive caches without suspending the UI or its
+/// event subscriptions. Older WebView2 runtimes may lack this interface.
+#[tauri::command]
+fn window_idle(window: tauri::WebviewWindow, idle: bool) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+    };
+    use windows_core::Interface;
+
+    let _ = window.with_webview(move |view| {
+        // SAFETY: with_webview executes on the controller's UI thread.
+        // COM pointers stay in this callback and are checked before use.
+        unsafe {
+            if let Ok(core) = view.controller().CoreWebView2() {
+                if let Ok(control) = core.cast::<ICoreWebView2_19>() {
+                    let target = if idle {
+                        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+                    } else {
+                        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+                    };
+                    let _ = control.SetMemoryUsageTargetLevel(target);
+                }
+            }
+        }
+    });
+}
+
 #[tauri::command]
 fn open_link(url: String) -> Result<(), String> {
     if !url.starts_with("https://") || url.contains(['"', '\n', '\r', ' ']) {
@@ -91,6 +119,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             rpc,
+            window_idle,
             open_link,
             vault::store_key,
             vault::has_key,

@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core'
 import { getName, getVersion } from '@tauri-apps/api/app'
 import { listen } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
@@ -43,7 +44,40 @@ function Footer() {
   )
 }
 
+// Request a lower cache budget while waiting for input. Keep the webview
+// alive for progress events and restore the default on real interaction.
+function useWindowActivity() {
+  useEffect(() => {
+    let idle = false
+    let timeout: number
+    function change(value: boolean) {
+      if (idle === value) return
+      idle = value
+      void invoke('window_idle', { idle }).catch(() => {})
+    }
+    function rest() {
+      window.clearTimeout(timeout)
+      change(true)
+    }
+    function act() {
+      change(false)
+      window.clearTimeout(timeout)
+      timeout = window.setTimeout(rest, 15000)
+    }
+    const events = ['pointerdown', 'wheel', 'keydown', 'focus'] as const
+    events.forEach(name => window.addEventListener(name, act, { passive: true }))
+    window.addEventListener('blur', rest)
+    timeout = window.setTimeout(rest, 1500)
+    return () => {
+      window.clearTimeout(timeout)
+      events.forEach(name => window.removeEventListener(name, act))
+      window.removeEventListener('blur', rest)
+    }
+  }, [])
+}
+
 function App() {
+  useWindowActivity()
   const [brand, setBrand] = useState('')
   const [version, setVersion] = useState('')
   const [page, setPage] = useState<Page>('Chat')
