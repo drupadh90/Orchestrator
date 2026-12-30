@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from engine import voice
 
 
-def check():
+def synthetic_script():
     # Feed a synthetic WAV through the production event loop. Only the audio devices
     # and finite-stream EOF behavior differ. No transcription is treated as a task.
     script = voice._SCRIPT
@@ -27,10 +27,29 @@ def check():
     $sample.Dispose()
     $speaker.SetOutputToNull()
     """)
-    script = script.replace("$ear.SetInputToDefaultAudioDevice()", "$wav.Position=0; $ear.SetInputToWaveStream($wav)")
+    # Supply the question once. Subsequent listening intervals reuse only
+    # silence so the same transcript cannot be mistaken for a new utterance.
+    script = script.replace("$ear.SetInputToDefaultAudioDevice()", r"""
+        if ($played) {
+          $silent = [IO.MemoryStream]::new([byte[]]::new(320000))
+          $format = [System.Speech.AudioFormat.SpeechAudioFormatInfo]::new(16000,
+            [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen,
+            [System.Speech.AudioFormat.AudioChannel]::Mono)
+          $ear.SetInputToAudioStream($silent, $format)
+        } else {
+          $wav.Position=0
+          $ear.SetInputToWaveStream($wav)
+          $played=$true
+        }
+    """)
     script = script.replace("if ($argsEvent.Error -or !$stopping)", "if ($argsEvent.Error)")
     if "DefaultAudioDevice" in script:
         raise RuntimeError("This check must never use Windows audio devices")
+    return script
+
+
+def check():
+    script = synthetic_script()
     events, actions = [], Queue()
     service = SimpleNamespace(post=actions.put, emit=lambda n, p: events.append((n, p)))
     session = "offline-check"

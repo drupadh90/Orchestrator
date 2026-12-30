@@ -4,10 +4,24 @@ on:
   workflow_dispatch:
   push:
     branches: ['verify/v0.4.0']
-    paths-ignore:
-      - 'docs/**'
-      - 'README.md'
-      - 'CHANGELOG.md'
+    paths:
+      - 'engine/**'
+      - 'adapters/**'
+      - 'tests/**'
+      - 'src/**'
+      - 'src-tauri/**'
+      - 'scripts/packaged_smoke.py'
+      - 'scripts/smoke.py'
+      - 'scripts/checksums.py'
+      - 'scripts/freeze.py'
+      - 'scripts/portable.py'
+      - 'scripts/agents.py'
+      - 'package*.json'
+      - 'requirements-build.txt'
+      - 'docs/agents.md'
+      - 'tsconfig*.json'
+      - 'vite.config.*'
+      - 'index.html'
 
 permissions:
   contents: read
@@ -63,7 +77,6 @@ jobs:
           cargo fetch --locked --manifest-path src-tauri/Cargo.toml
           npm ci
           python -m pip install -r requirements-build.txt playwright==1.66.1
-          python -m playwright install chromium
 
       - name: Check adapter matrix and run Python and frontend tests
         run: |
@@ -82,9 +95,6 @@ jobs:
 
       - name: Run Windows native tests
         run: cargo test --locked --manifest-path src-tauri/Cargo.toml
-
-      - name: Click-test the compiled UI in Chromium
-        run: python scripts/headless.py
 
       - name: Ensure Microsoft WebView2 is installed
         run: |
@@ -165,18 +175,3 @@ jobs:
               print(managed.perform(root, "uninstall")["message"])
               if path.parent.exists():
                   raise RuntimeError("Uninstall left the managed package in place")
-
-  speech:
-    name: Windows speech with synthetic audio
-    runs-on: windows-2025
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: '3.12'
-          architecture: x64
-      - name: Check local recognition, synthesis, mute and hang-up without audio devices
-        run: python -u scripts/voice_check.py

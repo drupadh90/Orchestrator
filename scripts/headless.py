@@ -163,7 +163,84 @@ def additional(page, root, logs, confirmations):
     expect(page.get_by_role("alert")).to_have_count(0)
 
 
-def run(browser, root, capture):
+def exercise_speech(page, service, logs, speech):
+    """Drive real Windows recognition, rules chat and synthesis with an in-memory WAV."""
+    from queue import Empty, Queue
+    import time
+    from engine import voice
+    from voice_check import synthetic_script
+
+    if os.name != "nt" or service.settings()["brainTier"] != "rules" or service.list_runs():
+        raise RuntimeError("The call needs an empty Windows test profile in rules mode")
+    if any(row["connected"] for row in service.catalog()):
+        raise RuntimeError("Unexpected account in call test")
+    callbacks = Queue()
+    pending = deque()
+    original = voice._SCRIPT, service.post, service.emit
+    states = []
+
+    def emit(name, data):
+        if name.startswith("voice."):
+            pending.append([name, data])
+        else:
+            original[2](name, data)
+
+    def wait_for(expected):
+        end = time.monotonic() + 30
+        while time.monotonic() < end:
+            while pending:
+                name, data = pending.popleft()
+                state = data.get("state", "heard")
+                if state == "error":
+                    raise RuntimeError(data["error"])
+                states.append(state)
+                page.evaluate("([name, data]) => window.sendNativeEvent(name,data)", [name, data])
+                # Let the UI complete the render before the next speech event.
+                page.wait_for_timeout(80)
+                if state == expected:
+                    return data
+            try:
+                callbacks.get(timeout=.1)()
+            except Empty:
+                page.wait_for_timeout(50)
+        raise TimeoutError(f"Expected {expected}. Observed {states}")
+
+    def click(label):
+        page.get_by_role("button", name=label, exact=True).click()
+        logs.append(label)
+
+    try:
+        voice._SCRIPT = synthetic_script()
+        service.post, service.emit = callbacks.put, emit
+        speech["active"] = True
+        page.get_by_label("Task", exact=True).fill("")
+        click("Call Orchestrator")
+        wait_for("listening")
+        heard = wait_for("heard")["text"]
+        assert "status" in heard.lower()
+        wait_for("speaking")
+        expected = "There are no runs in this project yet."
+        assert speech["spoken"] == [expected]
+        expect(page.locator(".chat-feed")).to_contain_text(expected)
+        expect(page.locator(".call-card")).to_contain_text(heard)
+        click("Mute")
+        wait_for("muted")
+        click("Unmute")
+        wait_for("listening")
+        click("End call")
+        wait_for("ended")
+        expect(page.locator(".call-card")).to_have_count(0)
+        assert not service.voice_active and service.speech.child.poll() is not None
+        assert not service.list_runs()
+        print("Speech controls passed", states, heard, expected)
+    finally:
+        speech["active"] = False
+        if getattr(service, "speech", None):
+            service.speech.close()
+        voice._SCRIPT, service.post, service.emit = original
+
+
+def run(browser, root, capture, voice_ui=False):
     isolate(root)
     dist = (ROOT / "dist").resolve()
     data = root / "ui-smoke-headless"
@@ -176,6 +253,8 @@ def run(browser, root, capture):
     app = json.loads((ROOT / "src-tauri/tauri.conf.json").read_bytes())
     version = json.loads((ROOT / "package.json").read_bytes())["version"]
 
+    speech = {"active": False, "spoken": []}
+
     def invoke(cmd, args):
         if cmd == "plugin:app|name":
             value = app["productName"]
@@ -185,7 +264,12 @@ def run(browser, root, capture):
             value = None
         elif cmd == "plugin:dialog|message":
             confirmations.append(args.get("title"))
-            value = "Cancel"
+            value = "Start call" if speech["active"] and args.get("title") == "Voice call" else "Cancel"
+        elif cmd == "rpc" and args["method"] == "voice.control" and speech["active"]:
+            params = args["params"]
+            if params["action"] == "speak":
+                speech["spoken"].append(params["text"])
+            value = service.call("voice.control", params)
         elif cmd == "plugin:dialog|open":
             opts = args["options"]
             if opts.get("multiple"):
@@ -226,6 +310,8 @@ def run(browser, root, capture):
         page.goto(ORIGIN)
         result = exercise(page, root, None)
         additional(page, root, result["controls"], confirmations)
+        if voice_ui:
+            exercise_speech(page, service, result["controls"], speech)
         if errors or any(agent["connected"] for agent in service.catalog()):
             raise RuntimeError(errors or "Unexpected connected agent")
         print(json.dumps({"clicks": len(result["controls"]), "webgl": result["webgl"],
@@ -245,10 +331,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--channel", choices=("msedge", "chrome"))
     parser.add_argument("--failure-capture", type=Path)
+    parser.add_argument("--voice-ui", action="store_true",
+                        help="Windows only. Use synthetic speech through the Chat controls, no audio devices.")
     args = parser.parse_args()
     with TemporaryDirectory(prefix="headless-") as temp, sync_playwright() as pw:
         chromium = pw.chromium.launch(channel=args.channel, headless=True)
         try:
-            run(chromium, Path(temp).resolve(), args.failure_capture)
+            run(chromium, Path(temp).resolve(), args.failure_capture, args.voice_ui)
         finally:
             chromium.close()

@@ -1,0 +1,51 @@
+name: Chat controls and Windows speech
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['verify/v0.4.0']
+    paths:
+      - '.github/workflows/interaction.yml'
+      - 'scripts/headless.py'
+      - 'scripts/voice_check.py'
+      - 'scripts/packaged_smoke.py'
+      - 'engine/**'
+      - 'adapters/**'
+      - 'src/**'
+      - 'package*.json'
+      - 'src-tauri/tauri.conf.json'
+
+permissions:
+  contents: read
+
+jobs:
+  interaction:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Install locked UI packages and Chromium on the runner
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm ci
+          python -m pip install playwright==1.66.1
+          python -m playwright install chromium
+      - run: npm test
+      - run: npm run build
+      - name: Check speech recognition and lifecycle without audio devices
+        run: python -u scripts/voice_check.py
+      - name: Drive the compiled client with a synthetic Windows call
+        run: python -u scripts/headless.py --voice-ui
