@@ -19,7 +19,7 @@ def exercise(root, server, endpoint):
     try:
         project = root / "empty-project"
         project.mkdir()
-        service.project_add(str(project))
+        registered = service.project_add(str(project))
         profile = {"provider": "compatible-local", "model": endpoint}
         deadline = time.monotonic() + 120
         while True:
@@ -36,28 +36,13 @@ def exercise(root, server, endpoint):
             raise RuntimeError("Local model missing from the catalog")
         print("Fetched the live model catalog.")
         profile["model"] += " | qwen-local"
-        check = None
-        try:
-            check = service.call("agent.plan", dict(profile, action="model-test", confirmed=True))
-            print("Preview", check["message"])
-        except ValueError as exc:
-            if "expected OK" not in str(exc):
-                raise
-            # A model may include punctuation in response to the preview prompt.
-            # A failed preview must leave it disconnected. Exercise the separate
-            # Connect / Test path on the saved profile, keeping its strict check.
-            print("Preview was rejected.", exc)
-            from engine import remote
-            from engine.models import Cancellation
-            for prompt in ("Reply with only OK.", "Reply with exactly: OK", "Reply with exactly two letters and no punctuation: OK"):
-                reply = remote.execute(profile, prompt, "", Cancellation(), lambda _: None, {"test": True}, {})
-                print("Local diagnostic", repr(prompt), "received", repr(reply[:40]))
+        check = service.call("agent.plan", dict(profile, action="model-test", confirmed=True))
+        print("Preview", check["message"])
         agent = service.call("agent.save", dict(profile, type="api", name="Runner"))
         assert not agent["connected"]
         callbacks = Queue()
-        if check:
-            service.call("agent.plan", dict(id=agent["id"], action="confirm-preview", token=check["token"]))
-            assert service.agent(agent["id"])["connected"]
+        service.call("agent.plan", dict(id=agent["id"], action="confirm-preview", token=check["token"]))
+        assert service.agent(agent["id"])["connected"]
         service.post = callbacks.put
         test = service.call("agent.test", {"id": agent["id"]})
         deadline = time.monotonic() + 120
@@ -68,7 +53,7 @@ def exercise(root, server, endpoint):
         if service.run(test["id"])["status"] != "succeeded" or not service.agent(agent["id"])["connected"]:
             raise RuntimeError("The saved model did not pass Connect / Test")
         print("Saved profile connected with an exact OK response.")
-        request = dict(project=str(project), prompt="@runner Name the capital of France. Reply with just the city.")
+        request = dict(project=registered["path"], prompt="@runner Name the capital of France. Reply with just the city.")
         if service.call("chat", request)["kind"] != "confirm":
             raise RuntimeError("Missing in-place review")
         result = service.call("chat", dict(request, confirmInPlace=True))

@@ -89,6 +89,8 @@ def test_unsaved_model_fetch_and_test_uses_one_request(tmp_path):
             paths.append(self.path)
             data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             assert data["model"] == "example" and not self.headers.get("Authorization")
+            from engine.runs import TEST
+            assert data["messages"] == [{"role": "user", "content": TEST}]
             self.send_response(200)
             self.end_headers()
             self.wfile.write(b'{"choices":[{"message":{"content":"OK"}}]}')
@@ -160,3 +162,12 @@ def test_managed_install_rejects_corrupt_archive_and_preserves_modified_files(tm
     monkeypatch.setattr(managed, "urlopen", lambda *a, **kw: Response())
     with pytest.raises(ValueError, match="SHA-256"):
         managed._download(tmp_path / "fake.zip", 0)
+
+
+@pytest.mark.parametrize("reply", ["OK.", "ok", "not OK", "OK\nlogin required"])
+def test_preview_requires_the_same_exact_reply_as_saved_checks(monkeypatch, reply):
+    from engine import providers
+    monkeypatch.setattr("engine.remote.execute", lambda *_: reply)
+    with pytest.raises(ValueError, match="expected OK"):
+        providers.preview(dict(provider="compatible-local", action="model-test", confirmed=True,
+                               model="http://127.0.0.1:12345/v1 | test"))

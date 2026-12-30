@@ -7,6 +7,8 @@ on:
     paths:
       - '.github/workflows/provider-trial.yml'
       - 'scripts/provider_trial.py'
+      - 'engine/providers.py'
+      - 'engine/remote.py'
 
 permissions:
   contents: read

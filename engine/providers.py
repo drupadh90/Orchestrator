@@ -236,7 +236,10 @@ def preview(params):
             return dict(models=list_models(provider, model, key, cancel))
         if params.get("confirmed") is not True:
             raise ValueError("Confirm this test request first")
-        prompt = "Reply with only OK."
+        # Keep the pre-save probe identical to Connect / Test. Ending
+        # the instruction with punctuation made real models echo "OK.".
+        from engine.runs import TEST
+        prompt = TEST
         if provider in remote.PROVIDERS:
             result = remote.execute(dict(provider=provider, model=model), prompt, key, cancel,
                                     lambda _: None, dict(test=True, id=uuid4().hex), {})
@@ -246,7 +249,7 @@ def preview(params):
             return dict(message="Submitted. HTTP 200 receipt only. Check the Grok Bot chat for results.")
         if provider in remote.CLOUD or provider in ("suparagent", "chatgpt-dots") or provider.startswith("mcp-"):
             return dict(message="Access check passed. Run a task after saving to verify the full route.")
-        if not isinstance(result, str) or result.strip().upper() != "OK":
+        if not isinstance(result, str) or result.strip() != "OK":
             raise ValueError("A response arrived but did not match the expected OK. Check the model and retry.")
         return dict(message="Connection verified. The model replied OK.")
     except (OSError, client.HTTPException, TypeError, AttributeError, KeyError, IndexError,
