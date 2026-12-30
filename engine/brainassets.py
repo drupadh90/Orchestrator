@@ -3,6 +3,7 @@ import hashlib
 import os
 from pathlib import Path
 import shutil
+import threading
 
 MIB = 1024 * 1024
 
@@ -34,15 +35,47 @@ def length(path):
         return 0
 
 
-def verified(path, asset, check=lambda: None):
-    if length(path) != asset["size"]:
+
+# This in-memory cache cannot be populated through an editable sidecar file.
+# An absent, replaced or modified asset must pass SHA-256 before use.
+_digests = {}
+
+
+def stamp(path):
+    try:
+        st = path.stat(follow_symlinks=False)
+        if path.is_symlink() or not path.is_file() or st.st_nlink != 1:
+            return None
+        return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
+    except OSError:
+        return None
+
+
+def cached(path, asset):
+    identity = stamp(path)
+    if not identity or identity[2] != asset["size"]:
         return False
+    hit = _digests.get(path)
+    return hit[2] if hit and hit[:2] == (identity, asset["sha256"]) else None
+
+
+def verified(path, asset, check=lambda: None):
+    hit = cached(path, asset)
+    if hit is not None:
+        return hit
+    initial = stamp(path)
     digest = hashlib.sha256()
     with path.open("rb") as source:
         while block := source.read(MIB):
             check()
             digest.update(block)
-    return digest.hexdigest() == asset["sha256"]
+    if not initial or initial != stamp(path):
+        raise ValueError(f"{path.name} changed during verification. Retry.")
+    valid = digest.hexdigest() == asset["sha256"]
+    if len(_digests) >= 128:
+        _digests.clear()
+    _digests[path] = initial, asset["sha256"], valid
+    return valid
 
 
 def _response(url, start):
@@ -59,11 +92,73 @@ def _response(url, start):
     headers = {"Accept-Encoding": "identity"}
     if start:
         headers["Range"] = f"bytes={start}-"
-    return request.build_opener(HTTPSOnly()).open(request.Request(url, headers=headers), timeout=25)
+    return request.build_opener(HTTPSOnly()).open(request.Request(url, headers=headers), timeout=120)
+
+
+
+class Interrupted(ValueError):
+    """Premature EOF can be resumed. Bad lengths and invalid ranges cannot."""
+
+
+# Network calls can block inside DNS, TLS or read() for two minutes. A bounded
+# reader may outlive cancellation, but it never has access to the output file.
+_slots = threading.BoundedSemaphore(3)
+
+
+def _stream(url, offset, check):
+    from queue import Empty, Full, Queue
+    queue = Queue(2)
+    stopped = threading.Event()
+
+    def send(value):
+        while not stopped.is_set():
+            try:
+                queue.put(value, timeout=.1)
+                return True
+            except Full:
+                pass
+        return False
+
+    def read():
+        try:
+            with _response(url, offset) as response:
+                if not send((response.status, response.headers)):
+                    return
+                while not stopped.is_set():
+                    data = response.read1(256 * 1024)
+                    if not send(data) or not data:
+                        break
+        except Exception as exc:
+            send(exc)
+        finally:
+            _slots.release()
+
+    if not _slots.acquire(blocking=False):
+        raise TimeoutError("Previous download connections are still closing")
+    try:
+        threading.Thread(target=read, daemon=True, name="brain-http").start()
+    except RuntimeError:
+        _slots.release()
+        raise
+    try:
+        while True:
+            check()
+            try:
+                part = queue.get(timeout=.1)
+            except Empty:
+                continue
+            if isinstance(part, Exception):
+                raise part
+            if not part:
+                return
+            yield part
+    finally:
+        stopped.set()
 
 
 def fetch(folder: Path, asset, progress, check):
     """Only a bounded, fully authenticated file may replace the destination."""
+    from contextlib import closing
     folder.mkdir(exist_ok=True, parents=True)
     path = folder / asset["file"]
     partial = path.with_name(path.name + ".part")
@@ -78,23 +173,27 @@ def fetch(folder: Path, asset, progress, check):
     if start > size:
         partial.unlink()
         start = 0
+    # Only an existing prefix can be rolled back to after a failed resume.
+    # Allow a later retry, never promote any partial without a valid whole-file hash.
+    previous = 0
     if start < size:
         if shutil.disk_usage(folder).free < size - start + 128 * MIB:
             raise ValueError("Free disk space for this download and 128 MiB of runtime files")
         progress(start)
-        with _response(asset["url"], start) as res:
-            if res.status == 200:
-                # No Range support. Keep the previous partial if even a restart cannot fit.
+        with closing(_stream(asset["url"], start, check)) as chunks:
+            status, headers = next(chunks)
+            if status == 200:
                 start = 0
                 if shutil.disk_usage(folder).free + length(partial) < size + 128 * MIB:
                     raise ValueError("Not enough space to restart the download")
-            elif (res.status != 206 or
-                  res.headers.get("Content-Range") != f"bytes {start}-{size - 1}/{size}"):
+            elif (status != 206 or
+                  headers.get("Content-Range") != f"bytes {start}-{size - 1}/{size}"):
                 raise ValueError("Invalid resume range. Retry the download")
-            if res.headers.get("Content-Length") not in (None, str(size - start)):
+            if headers.get("Content-Length") not in (None, str(size - start)):
                 raise ValueError("Unexpected download size. Retry the download")
+            previous = start
             with partial.open("ab" if start else "wb") as output:
-                while block := res.read(MIB):
+                for block in chunks:
                     check()
                     start += len(block)
                     if start > size:
@@ -105,9 +204,18 @@ def fetch(folder: Path, asset, progress, check):
                 os.fsync(output.fileno())
     check()
     if length(partial) != size:
-        raise ValueError("Download interrupted. Retry to resume")
+        raise Interrupted("Download interrupted. Retry to resume")
     if not verified(partial, asset, check):
+        if previous:
+            with partial.open("rb+") as handle:
+                handle.truncate(previous)
+            raise ValueError("SHA256 mismatch after resume. Original partial retained. "
+                             "Resume or cancel to start over. Nothing installed.")
         partial.unlink(missing_ok=True)
         raise ValueError("SHA256 mismatch. Nothing installed. Retry the download")
     check()
+    before = stamp(partial)
     partial.replace(path)
+    after = stamp(path)
+    if before and after and before[:4] == after[:4]:
+        _digests[path] = after, asset["sha256"], True

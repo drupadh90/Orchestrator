@@ -24,8 +24,22 @@ CASES = [
 ]
 
 
-def examples():
-    for kind, ids, commands in CASES:
+# This second set is excluded from development and prompt iteration.
+HELD_OUT = [
+    ("route_task", "codex", ["Can Codex remove this duplicate branch?", "Delegate the pagination bug to codex"]),
+    ("route_task", "claude", ["Claude, please refactor the fixtures", "Send Claude a request for a migration plan"]),
+    ("route_task", "bot", ["Could the bot outline two alternatives?"]),
+    ("run_agents", "claude codex", ["I want independent solutions from Claude and Codex", "Get both Codex and Claude to solve the race"]),
+    ("split_task", "claude codex", ["Assign packaging to Codex, documentation to Claude", "Codex handles indexes whereas Claude examines the API"]),
+    ("check_status", "", ["Any progress on my queue?", "Which assignments are pending right now?"]),
+    ("summarise_reports", "", ["Recap the run results", "Did yesterday’s checks succeed?"]),
+    ("ask_user", "", ["Help me do that", "Try again"]),
+    ("reply", "", ["Good evening", "Define a merge conflict"]),
+]
+
+
+def examples(cases=CASES):
+    for kind, ids, commands in cases:
         for text in commands:
             yield text, kind, sorted(ids.split())
 
@@ -43,9 +57,9 @@ def canned(text, kind, ids):
     return json.dumps(action)
 
 
-def score(generate):
+def score(generate, cases=CASES):
     results = []
-    for text, kind, ids in examples():
+    for text, kind, ids in examples(cases):
         try:
             output = generate(instruction(text, CONTEXT))
             a = validate(output, CONTEXT["connected"])
@@ -58,20 +72,64 @@ def score(generate):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, help="Existing app data directory with verified low model and runtime")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--root", type=Path, help="Existing data directory containing verified assets")
+    source.add_argument("--provider", choices=("codex", "claude", "grok"),
+                        help="Use an existing authenticated CLI. Requires --approve-provider-requests.")
+    parser.add_argument("--approve-provider-requests", action="store_true",
+                        help="Acknowledge possible provider charges for every synthetic prompt")
+    parser.add_argument("--tier", choices=("low", "balanced", "performance"), default="low")
+    parser.add_argument("--local-provider", action="store_true",
+                        help="Exercise the compatible-local provider against a private loopback llama-server")
+    parser.add_argument("--held-out", action="store_true")
     args = parser.parse_args()
+    cases = HELD_OUT if args.held_out else CASES
     start = time.monotonic()
-    if args.root:
+    if args.local_provider and not args.root:
+        parser.error("Supply --root with verified weights for a loopback provider test")
+    if args.local_provider:
+        from engine.localbrain import Server
+        from engine.remote import execute
+        from engine.models import Cancellation
+
+        def guard():
+            if time.monotonic() - start > 90:
+                raise TimeoutError("Server failed to start")
+
+        label = f"compatible-local ({args.tier})"
+        server = Server(args.root.resolve() / "brain", args.tier, guard)
+        agent = dict(provider="compatible-local", model=f"http://127.0.0.1:{server.port}/v1 | {server.alias}")
+        try:
+            results = score(lambda prompt: execute(agent, prompt, server.key, Cancellation(),
+                                                   lambda _: None, {"test": False}, {}), cases)
+        finally:
+            server.close()
+    elif args.root:
         from engine.localbrain import LocalBrain
         brain = LocalBrain(args.root.resolve(), lambda *_: None)
+        label = args.tier
         try:
-            results = score(lambda p: brain.generate("low", p, 60, lambda *_: None))
+            results = score(lambda p: brain.generate(args.tier, p, 60, lambda *_: None), cases)
+            print("Resident server after evaluation (MiB)", brain.status()["usedMiB"])
+            if brain.error:
+                print("Last inference failed", brain.error)
         finally:
             brain.close()
+    elif args.provider:
+        if not args.approve_provider_requests:
+            parser.error("Provider evaluation requires explicit approval of potential charges")
+        from engine import agents
+        from engine.brain import subscription
+        label = args.provider
+        agent = agents.entry(agents.BUILTINS[label]) | dict(path=agents.locate(label), connected=True)
+        if not agent["path"]:
+            parser.error("Install and authenticate the selected CLI first")
+        results = score(lambda prompt: subscription(agent, prompt), cases)
     else:
-        replies = {instruction(t, CONTEXT): canned(t, k, ids) for t, k, ids in examples()}
-        results = score(replies.__getitem__)
+        label = "Stub"
+        replies = {instruction(t, CONTEXT): canned(t, k, ids) for t, k, ids in examples(cases)}
+        results = score(replies.__getitem__, cases)
     for row in results:
         print(json.dumps(row))
-    print("Low" if args.root else "Stub", sum(r[-1] for r in results), "/", len(results),
+    print(label, "held-out" if args.held_out else "development", sum(r[-1] for r in results), "/", len(results),
           "elapsed", round(time.monotonic()-start, 1), "s")
