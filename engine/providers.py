@@ -173,3 +173,87 @@ def generate(provider: str, model: str, prompt: str, key: str, cancel: threading
         if timeout.is_set():
             raise ValueError("Model request timed out after 60 seconds") from None
     return answer
+
+
+def list_models(provider, endpoint, key, cancel):
+    if provider.startswith("compatible"):
+        base, _ = remote.parts(provider, endpoint + " | list")
+        url = base + "/models"
+    elif provider == "deepseek":
+        url = "https://api.deepseek.com/models"
+    elif provider == "ollama":
+        url = "http://127.0.0.1:11434/api/tags"
+    elif provider in _ENDPOINTS:
+        host, path = _ENDPOINTS[provider]
+        url = "https://" + host + ("/v1beta/models" if provider == "gemini" else
+                                  "/api/v1/models" if provider == "openrouter" else "/v1/models")
+    else:
+        raise ValueError("This service has no model catalog")
+    request = remote.Transport(provider, url, key, cancel)
+    if provider in ("gemini", "anthropic"):
+        request.headers.pop("Authorization", None)
+        request.headers["x-goog-api-key" if provider == "gemini" else "x-api-key"] = key
+        if provider == "anthropic":
+            request.headers["anthropic-version"] = "2026-10-21"
+    timer = threading.Timer(_TIMEOUT, request.expire)
+    timer.daemon = True
+    timer.start()
+    try:
+        body = request("GET", url)
+        named = provider in ("ollama", "gemini")
+        names = set()
+        from engine.config import SENSITIVE
+        for row in body.get("models" if named else "data", []):
+            name = row.get("name" if named else "id")
+            if (isinstance(name, str) and re.fullmatch(r"[\w@][\w@.:/~+-]{0,255}", name)
+                    and not SENSITIVE.search(name) and not (key and key in name)):
+                names.add(name.removeprefix("models/") if provider == "gemini" else name)
+        if not names:
+            raise ValueError("No models reported. Check access or enter a model ID manually.")
+        return sorted(names)[:1000]
+    finally:
+        timer.cancel()
+
+
+def preview(params):
+    """Run only a user-initiated check. No saved credential, profile or connection mutation."""
+    from engine.models import Cancellation
+    from engine.config import SENSITIVE
+    from uuid import uuid4
+    provider, key = params["provider"], params.get("key", "")
+    if provider not in PROVIDERS:
+        raise ValueError("Choose a supported service")
+    if provider in remote.LOCAL or provider == "ollama":
+        key = ""
+    elif not isinstance(key, str) or not re.fullmatch(r"[!-~]{1,1280}", key):
+        raise ValueError("Enter a key for this check (1–1,280 printable ASCII characters, no spaces).")
+    model = params.get("model", "").strip()
+    if SENSITIVE.search(model) or len(model) > 180:
+        raise ValueError("Use a credential-free address and model ID up to 180 characters in total")
+    cancel = Cancellation()
+    try:
+        if params["action"] == "model-list":
+            return dict(models=list_models(provider, model, key, cancel))
+        if params.get("confirmed") is not True:
+            raise ValueError("Confirm this test request first")
+        prompt = "Reply with only OK."
+        if provider in remote.PROVIDERS:
+            result = remote.execute(dict(provider=provider, model=model), prompt, key, cancel,
+                                    lambda _: None, dict(test=True, id=uuid4().hex), {})
+        else:
+            result = generate(provider, model, prompt, key, cancel)
+        if provider == "grok-bot":
+            return dict(message="Submitted. HTTP 200 receipt only. Check the Grok Bot chat for results.")
+        if provider in remote.CLOUD or provider in ("suparagent", "chatgpt-dots") or provider.startswith("mcp-"):
+            return dict(message="Access check passed. Run a task after saving to verify the full route.")
+        if not isinstance(result, str) or result.strip().upper() != "OK":
+            raise ValueError("A response arrived but did not match the expected OK. Check the model and retry.")
+        return dict(message="Connection verified. The model replied OK.")
+    except (OSError, client.HTTPException, TypeError, AttributeError, KeyError, IndexError,
+            json.JSONDecodeError, UnicodeError, RecursionError):
+        raise ValueError("Could not read the service response. Check endpoint and access.") from None
+    except ValueError as exc:
+        # A remote MCP peer can supply error messages. Never send those back through this RPC.
+        if provider.startswith("mcp-") or (key and key in str(exc)):
+            raise ValueError("Service check failed. Verify the endpoint, key and tool name.") from None
+        raise

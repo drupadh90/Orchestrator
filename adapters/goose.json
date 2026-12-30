@@ -23,6 +23,6 @@
   ],
   "source": "https://goose-docs.ai/docs/guides/goose-cli-commands/",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Set up a provider and put the CLI on PATH. The desktop application alone does not supply this interface."
 }

@@ -20,7 +20,7 @@
   ],
   "source": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
   "checked": "2026-12-28",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Chat only. Use the compatible local provider with http://127.0.0.1:8080/v1 | model. Verify the deployed base URL. Loopback verified request path, payload, authentication behavior and reply parsing. Live deployment unverified.",
   "preset": true,
   "provider": "compatible-local",

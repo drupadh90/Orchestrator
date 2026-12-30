@@ -18,7 +18,7 @@
   ],
   "source": "https://platform.claude.com/docs/en/api/messages/create",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Chat only. Set a model ID and connect in API model.",
   "preset": true,
   "provider": "anthropic"

@@ -156,6 +156,8 @@ def test_distinct_assignments_verify_only_matching_user_checks(tmp_path, repo, m
     svc = Service(tmp_path / "state", lambda *_: None)
     path = svc.project_add(str(repo))["path"]
     svc.put("connected", {"codex": True, "claude": True})
+    catalog = svc.catalog
+    monkeypatch.setattr(svc, "catalog", lambda: [dict(a, editVerified=a["id"] in ("codex", "claude")) for a in catalog()])
     svc.save({"brainTier": "low"})
     monkeypatch.setattr(agents, "argv", lambda *args, **kw: ["fake"])
     request = {"project": path, "prompt": "Divide this work: create x.py and create y.py"}

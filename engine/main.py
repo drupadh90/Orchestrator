@@ -8,6 +8,7 @@ from queue import Queue
 from pathlib import Path
 
 from engine.service import Service
+from engine.config import scrub
 
 output_lock = threading.Lock()
 
@@ -28,11 +29,41 @@ def validate(request):
     return request
 
 
+def problem(exc, where):
+    # No raw requests, tracebacks, prompts, paths or credential values in diagnostics.
+    try:
+        frame = exc.__traceback__
+        while frame and frame.tb_next:
+            frame = frame.tb_next
+        origin = f"{frame.tb_frame.f_code.co_name}:{frame.tb_lineno}" if frame else "unknown"
+        print(f"{where}: {type(exc).__name__} in {origin}", file=sys.stderr, flush=True)
+    except Exception:
+        pass
+
+
+def failure(request_id, exc):
+    problem(exc, "request")
+    try:
+        text = scrub(str(exc)) if isinstance(exc, (ValueError, TimeoutError, RuntimeError)) else type(exc).__name__
+        if text == "[withheld]":
+            text = "Request failed. Sensitive details were withheld."
+        send(id=request_id, error={"code": -32000, "message": text[:700]})
+    except Exception as err:
+        problem(err, "error reply")
+
+
+def posted(callback):
+    try:
+        callback()
+    except Exception as exc:
+        problem(exc, "posted callback")
+
+
 def reply(request_id, future):
     try:
-        send(id=request_id, result=future.result())
+        send(id=request_id, result=scrub(future.result()))
     except Exception as exc:
-        send(id=request_id, error={"code": -32000, "message": str(exc)})
+        failure(request_id, exc)
 
 
 def main():
@@ -55,18 +86,21 @@ def main():
         inbox.put(None)
 
     threading.Thread(target=read, daemon=True, name="stdio").start()
+    booted = False
+    reap = None
     while (line := inbox.get()) is not None:
-        if callable(line):
-            line()
-            continue
         request = None
         try:
+            if callable(line):
+                posted(line)
+                continue
             request = validate(json.loads(line))
             result = service.call(request["method"], request.get("params", {}))
             if isinstance(result, Future):
                 result.add_done_callback(lambda f, i=request["id"]: reply(i, f))
             elif "id" in request:
-                send(id=request["id"], result=result)
+                send(id=request["id"], result=scrub(result))
+                booted |= request["method"] not in ("hello", "prepare")
                 if request["method"] == "prepare" and mcp and all(mcp):
                     # Rust consumes the hello reply before it can receive events.
                     from engine import mcp_server
@@ -74,7 +108,23 @@ def main():
                     mcp = None
         except Exception as exc:
             if request is None or "id" in request:
-                send(id=request and request["id"], error={"code": -32000, "message": str(exc)})
+                failure(request and request["id"], exc)
+            else:
+                problem(exc, "notification")
+        finally:
+            if booted:
+                try:
+                    allowed = not (service.requests or service.planning or service.list_runs(active=True)
+                                   or getattr(service, "voice_active", False) or getattr(service, "connect_busy", False)
+                                   or service.pending_chat)
+                    if allowed != reap:
+                        send(method="worker.reap", params={"allowed": allowed})
+                        reap = allowed
+                except Exception as exc:
+                    problem(exc, "reap state")
+    service.local.close()
+    if getattr(service, "speech", None):
+        service.speech.close()
 
 
 if __name__ == "__main__":

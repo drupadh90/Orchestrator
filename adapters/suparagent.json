@@ -21,7 +21,7 @@
   ],
   "source": "https://github.com/Anil-matcha/suparagent/blob/main/docs/SETUP.md",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Anil-matcha/open-dots now redirects to Suparagent. Supply your server root and paired script bearer token. Uses a new thread with the server's default provider. Respond to approvals in Suparagent. Chat only here. Server-side tools use the server's own workspace.",
   "provider": "suparagent",
   "preset": true

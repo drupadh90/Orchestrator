@@ -78,6 +78,8 @@ elif mode == "permission" or mode.startswith("acp"):
         assert response["id"] == "permission"
         assert response["result"]["outcome"] == {"outcome": "cancelled"}
         Path("denied").touch()
+        notice("agent_message_chunk", content={"type": "text", "text": "Continuing without permission"})
+        reply(task, stopReason="end_turn")
     elif mode == "acp-stop":
         block("acp", task)
     else:

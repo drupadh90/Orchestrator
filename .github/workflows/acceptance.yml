@@ -1,0 +1,182 @@
+name: Windows acceptance
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['verify/v0.4.0']
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+      - 'CHANGELOG.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: acceptance-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: pwsh
+
+env:
+  PYTHONUTF8: '1'
+
+jobs:
+  linux-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-build.txt
+      - run: python -m pytest -q
+      - run: python scripts/agents.py --check
+
+  desktop:
+    name: Windows tests and portable desktop
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+          architecture: x64
+
+      - name: Install test and build dependencies
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal
+          rustup default stable-x86_64-pc-windows-msvc
+          cargo fetch --locked --manifest-path src-tauri/Cargo.toml
+          npm ci
+          python -m pip install -r requirements-build.txt playwright==1.66.1
+          python -m playwright install chromium
+
+      - name: Check adapter matrix and run Python and frontend tests
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python scripts/agents.py --check
+          python -m pytest -q
+          npm test
+
+      - name: Build both executables and check their hashes
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm run package
+          python scripts/checksums.py --check
+          Get-Content release/SHA256SUMS.txt
+          git diff --exit-code -- package-lock.json src-tauri/Cargo.lock
+
+      - name: Run Windows native tests
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+
+      - name: Click-test the compiled UI in Chromium
+        run: python scripts/headless.py
+
+      - name: Ensure Microsoft WebView2 is installed
+        run: |
+          $id = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          $paths = @("HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\$id",
+                     "HKCU:\Software\Microsoft\EdgeUpdate\Clients\$id")
+          $versions = Get-ItemPropertyValue -Path $paths -Name pv -ErrorAction SilentlyContinue
+          if (-not ($versions | Where-Object { $_ -and [version]$_ -gt [version]'0.0.0.0' })) {
+            $file = Join-Path $env:RUNNER_TEMP 'MicrosoftEdgeWebview2Setup.exe'
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $file
+            $signature = Get-AuthenticodeSignature -LiteralPath $file
+            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+              throw 'Microsoft WebView2 bootstrapper signature could not be verified.'
+            }
+            $proc = Start-Process -FilePath $file -ArgumentList '/silent','/install' -WindowStyle Hidden -Wait -PassThru
+            if ($proc.ExitCode -ne 0) { throw "WebView2 installation failed with exit code $($proc.ExitCode)." }
+          }
+
+      - name: Exercise the portable WebView and frozen worker in an isolated profile
+        timeout-minutes: 10
+        shell: python
+        run: |
+          import os
+          from pathlib import Path
+          import subprocess
+          import sys
+
+          captures = Path(os.environ["RUNNER_TEMP"]) / "portable-smoke"
+          check = [sys.executable, "scripts/packaged_smoke.py",
+                   "release/Orchestrator-Portable.exe", "--captures", str(captures)]
+          attempt = subprocess.run(check, stderr=subprocess.PIPE, encoding="utf-8", errors="replace")
+          if attempt.returncode:
+              print(attempt.stderr, file=sys.stderr)
+              # Retry only when WebView2 disallows CDP. A failed click, startup
+              # assertion or other test error must still fail the job.
+              if not any(line.startswith("RuntimeError: WebView2 debugging endpoint unavailable")
+                         for line in attempt.stderr.splitlines()):
+                  raise SystemExit(attempt.returncode)
+              print("::warning::WebView2 CDP unavailable. Testing the packaged app with Windows UI Automation.")
+              subprocess.run([*check, "--uia"], check=True)
+
+  managed-cli:
+    name: Managed Codex download, verification and uninstall
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Install the pinned official archive without login or model requests
+        shell: python
+        run: |
+          import os
+          from pathlib import Path
+          import sys
+          import tempfile
+          import time
+
+          sys.path.insert(0, os.environ["GITHUB_WORKSPACE"])
+          from engine import managed
+
+          with tempfile.TemporaryDirectory(prefix="managed-acceptance-") as tmp:
+              root = Path(tmp)
+              home = root / "codex-home"
+              home.mkdir()
+              os.environ["CODEX_HOME"] = str(home)
+              plan = managed.plan(root, "install")
+              path = managed.path_for(root)
+              # Stop at the install boundary before perform() would start
+              # browser authentication. Staging checks --version and SHA-256.
+              managed._replace(path, "install", time.monotonic() + 210)
+              managed.check_managed(path, "codex")
+              print("Verified", plan["publisher"], plan["version"], plan["sha256"])
+              print(managed.perform(root, "uninstall")["message"])
+              if path.parent.exists():
+                  raise RuntimeError("Uninstall left the managed package in place")
+
+  speech:
+    name: Windows speech with synthetic audio
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Check local recognition, synthesis, mute and hang-up without audio devices
+        run: python -u scripts/voice_check.py

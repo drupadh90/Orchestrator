@@ -25,7 +25,7 @@
   ],
   "source": "https://kiro.dev/docs/cli/headless/",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Successor to Amazon Q CLI. Uses configured Kiro credentials. No tool trust overrides. Kiro can interpret a leading @ as a saved prompt.",
   "login": [
     "kiro-cli",

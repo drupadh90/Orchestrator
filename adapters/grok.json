@@ -26,6 +26,6 @@
   ],
   "source": "https://docs.grok.com/build/cli/headless-scripting",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Use the official Grok Build binary. Other CLI projects share this executable name."
 }

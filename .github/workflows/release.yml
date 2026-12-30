@@ -71,6 +71,13 @@ jobs:
           cargo test --locked --manifest-path src-tauri/Cargo.toml
           git diff --exit-code -- package-lock.json src-tauri/Cargo.lock
 
+      - name: Click-test compiled UI with an isolated engine
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m pip install playwright==1.66.1
+          python -m playwright install chromium
+          python scripts/headless.py
+
       - name: Ensure WebView2 Runtime is available
         run: |
           $id = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'

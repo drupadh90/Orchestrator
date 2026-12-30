@@ -1,7 +1,7 @@
 import { BrainSettings } from './Brain'
 import type { Brain } from './client'
 import { Check, Moon, Pencil, Sun } from 'lucide-preact'
-import { useState } from 'preact/hooks'
+import { useState, useEffect, useRef } from 'preact/hooks'
 import { invoke } from '@tauri-apps/api/core'
 import { open, save as saveFile } from '@tauri-apps/plugin-dialog'
 import { call, type Agent, type Settings, message, preferenceChanges } from './client'
@@ -25,6 +25,12 @@ export function Preferences({ brain, settings, commit, agents, editAgent, brand,
   brand: string, version: string, refresh: () => Promise<void>, activeRuns: boolean
 }) {
   const [draft, setDraft] = useState(settings)
+  const previous = useRef(settings)
+  useEffect(() => {
+    const prior = previous.current
+    previous.current = settings
+    setDraft(old => ({ ...settings, ...preferenceChanges(prior, old) }))
+  }, [settings])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -34,12 +40,15 @@ export function Preferences({ brain, settings, commit, agents, editAgent, brand,
   const { theme, concurrency, perAgent } = draft
   const changes = preferenceChanges(settings, draft)
   const changed = Object.keys(changes).length !== 0
+  const working = saving ? 'Wait for the settings operation to finish' : undefined
+  const localDataBlocked = working || (changed ? 'Save your changes first' : undefined)
+  const runsBlocked = activeRuns ? 'Finish or stop all active runs first' : undefined
   const filters = [{ name: 'JSON configuration', extensions: ['json'] }]
 
   async function perform(job: () => Promise<string>) {
     setSaving(true)
     setTaskError('')
-    setStatus('Workingâ€¦')
+    setStatus('Working…')
     try {
       setStatus(await job())
     } catch (e) {
@@ -105,15 +114,16 @@ export function Preferences({ brain, settings, commit, agents, editAgent, brand,
   return (
     <form class="page" onSubmit={save}>
       <Heading title="Settings" detail="Preferences are stored on this computer.">
-        <button class="button primary" type="submit" disabled={saving || !changed}>
+        <button class="button primary" type="submit" disabled={saving || !changed}
+          title={working || (!changed ? 'No unsaved settings' : undefined)}>
           {saved && <Check size={15} />}
-          {saving ? 'Savingâ€¦' : saved ? 'Saved' : 'Save changes'}
+          {saving ? 'Saving…' : saved ? 'Saved' : 'Save changes'}
         </button>
       </Heading>
       {error && <Notice text={error} dismiss={() => setError('')} />}
-      <BrainSettings brain={brain} draft={draft} edit={edit} agents={agents} refresh={refresh} />
+      <BrainSettings disabled={saving} brain={brain} draft={draft} edit={edit} agents={agents} refresh={refresh} />
       <h2 class="section-label">Workspace</h2>
-      <fieldset class="panel divide-y divide-[var(--line)]" disabled={saving}>
+      <fieldset class="panel divide-y divide-[var(--line)]" disabled={saving} title={working}>
         <div class="setting">
           <h3>Theme</h3>
           <div class="segmented" role="group" aria-label="Theme">
@@ -135,10 +145,10 @@ export function Preferences({ brain, settings, commit, agents, editAgent, brand,
         </label>
       </fieldset>
       <h2 class="section-label">Local data and updates</h2>
-      <fieldset class="panel divide-y divide-[var(--line)]" disabled={saving || changed}>
+      <fieldset class="panel divide-y divide-[var(--line)]" disabled={saving || changed} title={localDataBlocked}>
         <div class="setting">
           <div class="min-w-0"><h3>Data folder</h3><code class="file-path">{settings.dataDir}</code></div>
-          <button type="button" class="button small" disabled={activeRuns}
+          <button type="button" class="button small" disabled={activeRuns} title={localDataBlocked || runsBlocked}
             onClick={() => perform(() => prepare('location'))}>Switch folder</button>
         </div>
         <div class="setting">
@@ -148,20 +158,28 @@ export function Preferences({ brain, settings, commit, agents, editAgent, brand,
           </div>
           <div class="flex gap-2">
             <button type="button" class="button small" onClick={() => perform(() => prepare('export'))}>Export</button>
-            <button type="button" class="button small" disabled={activeRuns} onClick={() => perform(() => prepare('import'))}>Import</button>
+            <button type="button" class="button small" disabled={activeRuns} title={localDataBlocked || runsBlocked} onClick={() => perform(() => prepare('import'))}>Import</button>
           </div>
         </div>
-        <div class="setting">
-          <div><h3>{brand} {version}</h3><p>Download updates from GitHub Releases.</p></div>
-          <button type="button" class="button small" disabled={activeRuns}
-            onClick={() => perform(async () => {
-              await invoke('open_link', { url: 'https://github.com/drupadh90/Orchestrator/releases/latest' })
-              return ''
-            })}>View releases</button>
-        </div>
       </fieldset>
+      <div class="setting panel">
+        <div><h3>{brand} {version}</h3><p>Updates are installed manually from GitHub Releases.</p></div>
+        <div class="flex gap-2">
+          <button type="button" class="button small" disabled={saving} title={working} onClick={() => perform(async () => {
+            const tag = await invoke<string>('latest_version')
+            return tag === 'v' + version ? 'You have the latest release.' : 'Latest public release ' + tag + ' · Installed v' + version
+          })}>Check for updates</button>
+          <button type="button" class="button small" onClick={() => invoke('open_link', { url: 'https://github.com/drupadh90/Orchestrator/releases/latest' }).catch(e => setTaskError(message(e)))}>View releases</button>
+        </div>
+      </div>
+      <div class="setting panel mt-3">
+        <div><h3>3D building quality</h3><p>Auto adjusts detail and resolution to this device.</p></div>
+        <select aria-label="Building quality" defaultValue={localStorage.getItem('quality') || 'Auto'} onChange={e => localStorage.setItem('quality',e.currentTarget.value)}>
+          {['Auto','Low','Balanced','Performance','2D'].map(value => <option key={value}>{value}</option>)}
+        </select>
+      </div>
       {changed && <p class="mt-3">Save your settings to use these controls.</p>}
-      {activeRuns && <p class="mt-3">Finish or stop all runs before switching folders, importing settings.</p>}
+      {activeRuns && <p class="mt-3">Finish or stop all runs before switching folders or importing settings.</p>}
       {status && <p class="mt-3 break-all" role="status">{status}</p>}
       {taskError && <div class="mt-3"><Notice text={taskError} dismiss={() => setTaskError('')} /></div>}
       {confirm && <Modal title={actions[confirm.action].title + '?'} close={() => setConfirm(undefined)}>
@@ -170,7 +188,7 @@ export function Preferences({ brain, settings, commit, agents, editAgent, brand,
           <p class="mt-4">{actions[confirm.action].body}</p>
           <div class="flex gap-2 mt-6 justify-end">
             <button class="button" type="button" onClick={() => setConfirm(undefined)}>Cancel</button>
-            <button class="button primary" type="button" disabled={saving || activeRuns}
+            <button class="button primary" type="button" disabled={saving || activeRuns} title={working || runsBlocked}
               onClick={() => perform(() => apply(confirm))}>{actions[confirm.action].title}</button>
           </div>
         </div>
@@ -183,7 +201,10 @@ export function Preferences({ brain, settings, commit, agents, editAgent, brand,
               <h3>{agent.name}</h3>
               <code class="file-path">{agent.template}</code>
             </div>
-            <button class="button small" type="button" disabled={agent.id.startsWith('!') || agent.kind === 'acp' || agent.kind === 'mcp'} aria-label={'Edit ' + agent.name} onClick={() => editAgent(agent)}>
+            <button class="button small" type="button" disabled={agent.id.startsWith('!') || agent.kind === 'acp' || agent.kind === 'mcp' || agent.managed}
+              title={agent.id.startsWith('!') ? 'Correct the adapter JSON and rescan' : agent.managed ? 'Manage this installation in Agents'
+                : agent.kind === 'acp' || agent.kind === 'mcp' ? 'Protocol commands are defined in the adapter manifest' : undefined}
+              aria-label={'Edit ' + agent.name} onClick={() => editAgent(agent)}>
               <Pencil size={13} />Edit
             </button>
           </div>)}

@@ -1,0 +1,25 @@
+.connect-board .heading { flex-wrap: wrap; }
+.connect-board .agent-row { grid-template-columns: auto minmax(0, 1fr) 106px minmax(130px, 185px); }
+.connect-board .agent-row + .agent-row { border-top: 1px solid var(--line); }
+.connect-board .status { white-space: normal; }
+.connect-board .section-label { gap: 12px; flex-wrap: wrap; }
+.connect-board .section-label h2 { color: var(--text); font-size: 15px; font-weight: 640; scroll-margin-top: 70px; }
+.connect-feedback { position: sticky; top: 6px; background: var(--bg); z-index: 2; }
+.connection-jumps { display: flex; gap: 7px; flex-wrap: wrap; }
+.connection-notes { margin-top: 6px; color: var(--muted); font-size: 12px; }
+.connection-notes p, .more-agents .panel { margin: 6px 0; }
+.connect-board summary { cursor: pointer; }
+.more-agents { color: var(--soft); margin: 12px 0; }
+.managed-actions { position: relative; }
+.managed-actions summary { display: inline-flex; align-items: center; justify-content: center; padding: 6px; }
+.managed-actions[open] { display: flex; gap: 4px; flex-wrap: wrap; }
+.managed-actions[open] > button { margin: 2px; }
+.bot-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; margin-bottom: 12px; }
+.bot-grid article { display: flex; flex-direction: column; padding: 16px; align-items: start; gap: 9px; }
+.bot-grid article > p { flex: 1; }
+.bot-grid h3 { font-size: 14px; font-weight: 630; }
+.bot-grid article > div:last-child { flex-wrap: wrap; }
+@media (max-width: 900px) {
+  .connect-board .agent-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .connect-board .agent-row > div:last-child { grid-column: 2 / -1; justify-content: start; }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "meta-muse",
+  "name": "Muse",
+  "aliases": [
+    "muse-assistant"
+  ],
+  "kind": "http",
+  "detect": "",
+  "version": [],
+  "installUrl": "https://about.fb.com/news/2026/09/introducing-muse-personal-ai-agent/",
+  "install": [],
+  "auth": "own-login",
+  "template": "",
+  "stream": "plain",
+  "extract": "none",
+  "cancel": "none",
+  "capabilities": [],
+  "source": "https://about.fb.com/news/2026/12/muse-network-connect-your-muses-and-get-more-done-together/",
+  "checked": "2026-12-29",
+  "status": "unsupported",
+  "notes": "Meta describes user-authorized connections between personal assistants. No documented inbound API to ask a personal Muse and retrieve its answer was found. Muse Code is a separate CLI."
+}

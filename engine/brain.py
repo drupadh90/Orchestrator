@@ -6,6 +6,7 @@ from concurrent.futures import Future
 from pathlib import Path
 
 from engine import planning
+from engine.config import scrub
 
 LOCAL = {"low", "balanced", "performance"}
 TIERS = LOCAL | {"rules", "provider"}
@@ -24,22 +25,25 @@ def can_conduct(agent):
             and not agent.get("env"))
 
 
-def subscription(agent, prompt):
+def subscription(agent, prompt, cancel):
     """No workspace or agent command template is used as a planning environment."""
     import subprocess
     import tempfile
     from engine import agents, projects
     key = agent["id"]
-    path = agents.locate(key)
+    if agent.get("managed"):
+        from engine.managed import check_managed
+        path = check_managed(Path(agent["path"]), key)
+    else:
+        path = agents.locate(key)
     if not path or path != agent["path"] or not can_conduct(agent):
         raise ValueError("Retest the selected CLI")
     command = agents.launch_path(path)
     with tempfile.TemporaryDirectory(prefix="orchestrator-plan-") as cwd:
         if key == "grok":
-            from engine.models import Cancellation
             from engine.protocols import execute
             return execute("acp", command + ["agent", "stdio"], cwd, prompt, {"timeout": 60},
-                           Cancellation(), lambda _: None)
+                           cancel, lambda _: None)
         answer = Path(cwd) / "answer.txt"
         if key == "codex":
             projects.git(Path(cwd), "init", "-q")
@@ -48,9 +52,32 @@ def subscription(agent, prompt):
             command += ["-p", "--no-session-persistence", "--tools", "", "--disallowedTools", "mcp__*"]
         else:
             raise ValueError("Unknown subscription")
-        with tempfile.TemporaryFile() as log:
-            subprocess.run(command, cwd=cwd, input=prompt.encode(), stdout=log, stderr=subprocess.DEVNULL,
-                           timeout=65, check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        import os
+        import time
+        from engine.protocols import _windows_job
+        with tempfile.TemporaryFile() as log, tempfile.TemporaryFile() as source:
+            source.write(prompt.encode())
+            source.seek(0)
+            deadline = time.monotonic() + 65
+            if cancel.is_set():
+                raise ValueError("Planner cancelled")
+            with subprocess.Popen(command, cwd=cwd, stdin=source, stdout=log, stderr=subprocess.DEVNULL,
+                                  env=agents.cli_environment(tool=key), start_new_session=os.name != "nt",
+                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as proc:
+                job = None
+                try:
+                    if os.name == "nt":
+                        job = _windows_job(proc)
+                    while proc.poll() is None:
+                        if cancel.wait(.1) or time.monotonic() >= deadline:
+                            raise TimeoutError("Planner stopped")
+                    if proc.returncode:
+                        raise ValueError("CLI planner failed")
+                finally:
+                    if job:
+                        job()
+                    if proc.poll() is None:
+                        projects._terminate(proc)
             if key == "codex":
                 if answer.is_symlink() or not answer.is_file() or answer.stat().st_size > 24000:
                     raise ValueError("Missing planner response")
@@ -88,13 +115,14 @@ class Brain:
     def init_brain(self):
         from engine.localbrain import LocalBrain
         self.planning = False
+        self.pending_chat = {}
         self._plan = None
         self.local = LocalBrain(self.root, self.brain_event)
 
     def brain_event(self, name, body):
         if name == "brain.state":
             download = body.get("download")
-            active = body["awake"] or body["generating"] or (download and not download["done"])
+            active = body.get("verifying") or body["awake"] or body["generating"] or (download and not download["done"])
             self.emit("brain.busy", {"active": bool(active)})
         self.emit(name, body)
 
@@ -106,7 +134,7 @@ class Brain:
             self.db.execute("DELETE FROM messages WHERE project=?", (self.settings()["project"],))
             self.emit("changed", {})
             return True
-        if params.get("action") in ("delete", "runtime", "download") and params.get("confirmed") is not True:
+        if params.get("action") in ("delete", "runtime", "download", "cancel") and params.get("confirmed") is not True:
             raise ValueError("Confirm the local model operation")
         return self.local.manage(params)
 
@@ -116,16 +144,16 @@ class Brain:
                     recent=[(r["agent"], r["id"], r["status"]) for r in self.list_runs() if r["project"] == path][:4],
                     reports=[(r["id"], r["agent"], r["status"], r["summary"][:120])
                              for r in self.summary_rows({"project": path, "limit": 3})],
-                    conversation=[(m["role"], m["text"][:140]) for m in self.messages()[-4:]]
+                    conversation=[(m["role"], scrub(m["text"])[:140]) for m in self.messages()[-4:]]
                     if path == self.settings()["project"] else [])
 
-    def brainstorm(self, text, path, catalog, apply):
+    def brainstorm(self, text, path, catalog, apply, session=""):
         config = self.settings()
         tier = config["brainTier"]
         if self.planning:
             raise ValueError("A planning request is already active")
         context = self.brain_context(path, catalog)
-        prompt = planning.instruction(text, context)
+        prompt = planning.instruction(scrub(text), context)
         if len(prompt) > 9000:
             return apply(None)
         chosen = (next((a for a in catalog if a["id"] == config["conductor"]), None)
@@ -136,6 +164,8 @@ class Brain:
         future = Future()
 
         def resolve(output, error=""):
+            if future.done():
+                return
             self.planning = False
             try:
                 try:
@@ -148,17 +178,40 @@ class Brain:
             except Exception as exc:
                 future.set_exception(exc)
 
+        def expire():
+            if future.done():
+                return
+            try:
+                if hasattr(future, "cli_cancel"):
+                    future.cli_cancel.set()
+                elif not chosen:
+                    self.local.unload()
+            finally:
+                resolve("", "Planner deadline exceeded")
+
+        if self.post:
+            timer = threading.Timer(170 if not chosen else 75, lambda: self.post(expire))
+            timer.daemon = True
+            future.add_done_callback(lambda _: timer.cancel())
+            timer.start()
+        future.is_planner = True
         if chosen and chosen["type"] == "api":
             try:
-                self.request_model(chosen, prompt, resolve)
+                future.request = self.request_model(chosen, prompt, resolve)
             except Exception:
                 resolve("", "unavailable")
             return future
 
+        if chosen:
+            from engine.models import Cancellation
+            future.cli_cancel = Cancellation()
+
         def generate():
             try:
-                output = (subscription(chosen, prompt) if chosen else
-                          self.local.generate(tier, prompt, 70, stream_reply(self.emit), idle=config["brainIdle"]))
+                output = (subscription(chosen, prompt, future.cli_cancel) if chosen else
+                          self.local.generate(tier, prompt, 70, stream_reply(
+                              lambda event, body: None if future.done() else self.emit(event, dict(body, session=session))),
+                                              idle=config["brainIdle"]))
             except Exception:
                 output = ""
             if self.post:
@@ -166,7 +219,10 @@ class Brain:
             else:
                 resolve(output)
         if self.post:
-            threading.Thread(target=generate, daemon=True, name="planner").start()
+            try:
+                threading.Thread(target=generate, daemon=True, name="planner").start()
+            except RuntimeError:
+                resolve("", "Planner thread unavailable")
         else:
             generate()
         return future

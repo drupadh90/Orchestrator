@@ -27,10 +27,10 @@ def render():
         "Each name links to its commands, aliases and capabilities. "
         "See [configuration examples](adapters.md) and [protocol limits](protocols.md). See [live results](live-results.md) for this round.",
         "",
-        " · ".join(f"**{totals[k]}** {k}" for k in ("tested-live", "tested-fake", "untested", "unsupported")),
+        " · ".join(f"**{totals[k]}** {k}" for k in ("tested-live", "fixture-tested", "untested", "unsupported")),
         "",
         "- **tested-live** means the named version created the exact requested file in a disposable worktree.",
-        "- **tested-fake** means the interface was exercised against an offline fixture. "
+        "- **fixture-tested** means the interface was exercised against an offline fixture. "
         "A failed live edit is recorded in the evidence. A zero exit code alone does not prove an edit.",
         "- **untested** means no fixture or live test is recorded.",
         "- **unsupported** means no verified safe route is shipped. Use a custom adapter only if the vendor documents a suitable interface.",

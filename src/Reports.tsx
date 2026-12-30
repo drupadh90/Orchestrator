@@ -103,14 +103,16 @@ export function Reports({ workspace, show, history, refresh }: {
   const [loading, setLoading] = useState(history)
   const [retry, setRetry] = useState(0)
   useEffect(() => {
-    if (!history) return
     let disposed = false
     setLoading(true)
     setError('')
     const timer = window.setTimeout(async () => {
       try {
-        const result = await call<HistoryData>('history', { query, offset })
-        if (!disposed) setPage(result)
+        const result = await call<HistoryData>(history ? 'history' : 'reports.page', { query, offset, filter })
+        if (!disposed) {
+          setPage(result)
+          setSelected(old => result.reports.filter(row => old.some(r => r.id === row.id)))
+        }
       } catch (e) {
         if (!disposed) setError(message(e))
       } finally {
@@ -118,13 +120,9 @@ export function Reports({ workspace, show, history, refresh }: {
       }
     }, query ? 225 : 0)
     return () => { disposed = true; window.clearTimeout(timer) }
-  }, [query, offset, retry, history, workspace.runs])
-  const reports = history ? page?.reports || [] : workspace.reports.filter(r => {
-    if (filter === 'Tests') return r.test
-    if (filter === 'Archive') return !r.test && r.disposition !== 'open'
-    return !r.test && r.disposition === 'open'
-  })
-  const runs = history ? page?.runs || [] : workspace.runs
+  }, [query, offset, retry, history, filter, workspace.runs])
+  const reports = page?.reports || []
+  const runs = page?.runs || []
   const unreported = history ? runs.filter(r => !reports.some(row => row.id === r.id)) : []
   const size = runs.length
   return (
@@ -144,20 +142,24 @@ export function Reports({ workspace, show, history, refresh }: {
         {!history && <div class="segmented" role="group" aria-label="Report category">
           {['Tasks', 'Archive', 'Tests'].map(category =>
             <button key={category} aria-pressed={filter === category} onClick={() => {
+              setOffset(0)
               setFilter(category)
               setSelected([])
             }}>{category}</button>)}
         </div>}
-        {history && <div class="flex items-center gap-2">
+        {<div class="flex items-center gap-2">
           <button class="icon" aria-label="Previous page" disabled={loading || !offset}
+            title={loading ? 'Loading reports…' : !offset ? 'Already on the first page' : 'Previous page'}
             onClick={() => setOffset(Math.max(0, offset - 40))}><ChevronLeft size={16} /></button>
           <span class="muted text-sm">{size ? `${offset + 1}–${offset + size}` : '0 results'}</span>
           <button class="icon" aria-label="Next page" disabled={loading || !page?.more}
+            title={loading ? 'Loading reports…' : !page?.more ? 'No more reports' : 'Next page'}
             onClick={() => setOffset(offset + 40)}><ChevronRight size={16} /></button>
         </div>}
         <div class="ml-auto flex items-center gap-2">
           {!!selected.length && <button class="button small" onClick={() => setSelected([])}>Clear</button>}
           {(history || filter !== 'Tests') && <button class="button" disabled={selected.length < 2}
+              title={selected.length < 2 ? 'Select at least two runs from the same task' : 'Compare selected runs'}
             onClick={() => setReview(selected)}><GitCompareArrows size={15} />Compare{selected.length > 0 ? ' (' + selected.length + ')' : ''}</button>}
         </div>
       </div>

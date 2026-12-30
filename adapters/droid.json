@@ -24,6 +24,6 @@
   ],
   "source": "https://docs.factory.com/droid-exec/overview",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Read-only analysis with Droid Exec defaults. Changes and shell commands require separate opt-in."
 }

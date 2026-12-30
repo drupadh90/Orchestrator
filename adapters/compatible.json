@@ -18,7 +18,7 @@
   ],
   "source": "https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Chat only. Set base URL | model. Use the local option for a keyless loopback server.",
   "preset": true,
   "provider": "compatible"

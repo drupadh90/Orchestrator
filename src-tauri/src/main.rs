@@ -1,22 +1,27 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod bridge;
+mod console;
 mod supervisor;
+mod updates;
 mod vault;
 
 use bridge::Bridge;
 use serde_json::Value;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Manager, WebviewWindowBuilder,
 };
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 #[tauri::command]
 async fn rpc(
     state: tauri::State<'_, Bridge>,
     method: String,
     params: Value,
+    request_id: Option<String>,
 ) -> Result<Value, String> {
     if !matches!(
         method.as_str(),
@@ -36,6 +41,9 @@ async fn rpc(
             | "run.stop"
             | "project.add"
             | "chat"
+            | "chat.cancel"
+            | "reports.page"
+            | "voice.control"
             | "history"
             | "reports.summary"
             | "report.diff"
@@ -45,7 +53,7 @@ async fn rpc(
         return Err("Invalid request".into());
     }
     let bridge = state.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || bridge.call(method, params))
+    tauri::async_runtime::spawn_blocking(move || bridge.call(method, params, request_id))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -102,6 +110,25 @@ fn show(app: &AppHandle) {
     }
 }
 
+// The renderer can have unsaved edits and pending approvals even while
+// the engine is asleep. Keep the same guard on the tray and window paths.
+fn request_quit(app: &AppHandle) {
+    static ASKING: AtomicBool = AtomicBool::new(false);
+    if ASKING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let handle = app.clone();
+    app.dialog()
+        .message("Quitting stops active agents, calls and downloads and discards unsaved edits and pending approvals. Minimize instead to keep working in the tray.")
+        .title("Quit Orchestrator?")
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom("Quit".into(), "Keep open".into()))
+        .show(move |confirmed| {
+            ASKING.store(false, Ordering::SeqCst);
+            if confirmed { handle.exit(0); }
+        });
+}
+
 fn main() {
     // Do this before creating any threads or constructing the application.
     for key in [
@@ -120,6 +147,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             rpc,
             window_idle,
+            updates::latest_version,
             open_link,
             vault::store_key,
             vault::has_key,
@@ -140,7 +168,7 @@ fn main() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, e| match e.id.as_ref() {
                     "open" => show(app),
-                    "quit" => app.exit(0),
+                    "quit" => request_quit(app),
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, e| {
@@ -159,10 +187,13 @@ fn main() {
         .on_window_event(|win, e| match e {
             tauri::WindowEvent::Resized(_) if win.is_minimized().unwrap_or(false) => {
                 if let Some(window) = win.app_handle().get_webview_window("main") {
-                    let _ = window.destroy();
+                    let _ = window.hide();
                 }
             }
-            tauri::WindowEvent::CloseRequested { .. } => win.app_handle().exit(0),
+            tauri::WindowEvent::CloseRequested { api, .. } => {
+                api.prevent_close();
+                request_quit(win.app_handle());
+            }
             _ => {}
         })
         .build(tauri::generate_context!())

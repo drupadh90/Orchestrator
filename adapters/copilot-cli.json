@@ -29,6 +29,6 @@
   ],
   "source": "https://docs.github.com/en/copilot/how-tos/copilot-cli/automate-copilot-cli/run-cli-programmatically",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Local CLI using the account signed in with Copilot. No tool permission overrides or cloud issue assignment."
 }

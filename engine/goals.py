@@ -1,5 +1,6 @@
 """Bounded coding goals, using the queue, worker, PTY and worktree of one approved run."""
 import hashlib
+import uuid
 from pathlib import Path
 import re
 import subprocess
@@ -30,7 +31,7 @@ def choose_worker(task, catalog):
         tunable = bool(spec.get("effort") and row.get("template") == spec["template"])
         return (tunable, free) if hard else (free, tunable)
 
-    editors = [a for a in catalog if a.get("connected") and "edit-files" in a.get("capabilities", [])]
+    editors = [a for a in catalog if a.get("connected") and a.get("editVerified") and "edit-files" in a.get("capabilities", [])]
     return max(editors, key=rank)["id"] if editors else None
 
 
@@ -41,7 +42,7 @@ def _decision(run, spec, agent):
     desired = {"mechanical": "low", "standard": "medium", "complex": "high"}[difficulty]
     if attempt > 1:
         desired = "high"
-    available = bool(spec.get("effort") and agent["template"] == spec["template"])
+    available = bool((spec.get("effort") or agent["id"] == "claude") and agent["template"] == spec["template"])
     return dict(iteration=attempt, agent=run["agent"], taskType=difficulty,
                 model=spec.get("model") or agent.get("model") or "configured default",
                 effort=desired if available else "agent default",
@@ -81,7 +82,7 @@ class Goals:
         spec = self.manifests.get(run["agent"], {})
         agent = self.agent(run["agent"])
         if (run.get("test") or run.get("inPlace") or run.get("install") or not agent["connected"]
-                or "edit-files" not in agent.get("capabilities", [])):
+                or not agent.get("editVerified") or "edit-files" not in agent.get("capabilities", [])):
             raise ValueError("Only connected coding agents in isolated Git worktrees can run a goal")
         criteria.validate(checks)
         settings = self.settings()
@@ -124,29 +125,34 @@ class Goals:
         def tick():
             if timers.pop(key, None) is not timer or workspace is not self.db:
                 return
+            current, rearm = run, True
             try:
-                current = self.run(key)
-            except ValueError:
-                return  # the transaction creating this plan was rolled back
-            goal = current["goal"]
-            if goal["phase"] == "done":
-                return
-            reason = ""
-            if time.time() >= goal["deadline"]:
-                reason = "Wall-clock limit reached."
-            elif goal["phase"] == "working" and current["status"] == "running":
                 try:
-                    with self.log(current).open("rb") as handle:
-                        handle.seek(max(0, handle.seek(0, 2) - 2048))
-                        if criteria.blocked(handle.read().decode("utf-8", "replace")):
-                            reason = "The worker needs credentials or approval."
-                except OSError:
-                    pass
-            if reason:
-                self._intents()[key] = reason
-                self.control("run.stop", {"id": key})
-            else:
-                self._watch(current)
+                    current = self.run(key)
+                except ValueError:
+                    rearm = False
+                    return  # the transaction creating this plan was rolled back
+                goal = current["goal"]
+                if goal["phase"] == "done":
+                    rearm = False
+                    return
+                reason = ""
+                if time.time() >= goal["deadline"]:
+                    reason = "Wall-clock limit reached."
+                elif goal["phase"] == "working" and current["status"] == "running":
+                    try:
+                        with self.log(current).open("rb") as handle:
+                            handle.seek(max(0, handle.seek(0, 2) - 2048))
+                            if criteria.blocked(handle.read().decode("utf-8", "replace")):
+                                reason = "The worker needs credentials or approval."
+                    except OSError:
+                        pass
+                if reason:
+                    self._intents()[key] = reason
+                    self.control("run.stop", {"id": key})
+            finally:
+                if rearm and current.get("goal", {}).get("phase") != "done":
+                    self._watch(current)
 
         delay = max(.1, min(3., run["goal"]["deadline"] - time.time()))
         timer = threading.Timer(delay, lambda: self.post(tick))
@@ -185,6 +191,8 @@ class Goals:
         effort = run["goal"]["choice"]["effort"]
         if effort in ("low", "medium", "high"):
             spec = agents.BUILTINS.get(run["agent"], {})
+            if run["agent"] == "claude" and self.agent("claude")["template"] == spec["template"]:
+                return cmd[:-2] + ["--effort", effort] + cmd[-2:]
             if spec.get("effort") and self.agent(run["agent"])["template"] == spec["template"]:
                 return cmd[:-1] + spec["effort"].format(effort=effort).split() + cmd[-1:]
         return cmd
@@ -297,8 +305,9 @@ class Goals:
             self._result(run, report, goal.pop("checks") + ["FAIL " + check], safe_line(str(exc)))
             return
         goal["pending"] = dict(report=report, check=check, index=index)
+        run["attempt"] = uuid.uuid4().hex
         self._hold(run, "verifying")
-        self.emit("pty.start", dict(id=run["id"], cwd=run["cwd"], argv=cmd, env={"CI": "true"},
+        self.emit("pty.start", dict(id=run["id"], attempt=run["attempt"], cwd=run["cwd"], argv=cmd, env={"CI": "true"},
                                    log=str(self._check_log(run))))
 
     def _check_log(self, run):

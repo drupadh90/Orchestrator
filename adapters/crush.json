@@ -29,6 +29,6 @@
   ],
   "source": "https://github.com/charmbracelet/crush",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Use a version with ACP support. This profile avoids the automatic session approval in Crush’s run command."
 }

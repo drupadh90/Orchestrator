@@ -26,6 +26,6 @@
   ],
   "source": "https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/bundle/headless/README.md",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Official dsh developer preview. Configure its headless provider in the CLI environment. Default tool permissions apply. The separate DeepSeek API connection is chat-only."
 }

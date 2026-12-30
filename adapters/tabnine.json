@@ -25,6 +25,6 @@
   ],
   "source": "https://docs.tabnine.com/main/getting-started/tabnine-cli/troubleshooting/faq",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Use the installer for your organization and authenticate in Tabnine. Prompt mode runs with the configured permissions."
 }

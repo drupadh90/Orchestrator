@@ -31,6 +31,6 @@
   ],
   "source": "https://github.com/MoonshotAI/kimi-code",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Use Moonshot’s current CLI with Git for Windows. Sign in first. The legacy Python CLI is archived. ACP avoids the legacy print mode’s implicit approval."
 }

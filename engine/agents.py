@@ -11,6 +11,49 @@ import threading
 from pathlib import Path
 
 from engine import registry
+from engine.cli_policy import POLICY
+
+# Deliberately exclude credential and runtime injection variables.
+BASE_ENV = frozenset(("PATH PATHEXT SYSTEMROOT WINDIR COMSPEC TEMP TMP USERPROFILE HOME "
+                      "APPDATA LOCALAPPDATA PROGRAMFILES PROGRAMFILES(X86) PROGRAMDATA "
+                      "HOMEDRIVE HOMEPATH USERNAME USERDOMAIN ALLUSERSPROFILE LANG LC_ALL "
+                      "SYSTEMDRIVE PROCESSOR_ARCHITECTURE NUMBER_OF_PROCESSORS").split())
+
+
+def cli_environment(extra=None, tool=""):
+    allowed = BASE_ENV | {"CI", "TERM", "TZ", "NO_COLOR", "FORCE_COLOR"}
+    if tool == "codex":
+        allowed |= {"CODEX_HOME"}
+    elif tool == "claude":
+        allowed |= {"CLAUDE_CONFIG_DIR"}
+    env = {k: v for k, v in os.environ.items() if k.upper() in allowed}
+    for name, value in (extra or {}).items():
+        if name.upper() in {"CI", "TERM", "TZ", "NO_COLOR", "FORCE_COLOR", "LANG", "LC_ALL"}:
+            env[name] = value
+    return env
+
+
+def _model(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9@.:/~+_-]{0,255}", value):
+        raise ValueError("Supply a model identifier without flags or configuration")
+    return value
+
+
+def check_flags(args):
+    for value in args:
+        compact = re.sub(r"""[\s'"_]+""", "", value.casefold()).replace("-", "")
+        if (value.casefold().startswith(("-y", "-Y", "/y", "-f=")) or
+                (value.startswith(("-", "/")) and compact.startswith((
+                    "dangerously", "allowdangerously", "yolo", "skippermissions", "autoapprove",
+                    "approveall", "allowall", "trustall", "skipconfirmations", "yes", "fullauto",
+                    "force", "allowedtools", "permissionmode", "noapproval", "acceptall",
+                    "autoconfirm", "askforapproval", "disableapproval", "unsafely"))) or
+                any(v in compact for v in ("dangerfullaccess", "bypasspermissions",
+                                            "approvalpolicy=never", "approvallimit=never", "=yolo"))):
+            raise ValueError("Remove flags that bypass sandbox or permission checks")
+        if value.casefold() in ("-f", "-a", "--config-file"):
+            raise ValueError("This command option requires a reviewed adapter")
+
 
 
 def locations(tool):
@@ -62,7 +105,7 @@ def executable(name: str) -> str | None:
     return None
 
 
-def validate(template: str, protocol=False) -> list[str]:
+def validate(template: str, protocol=False, agent_id=None) -> list[str]:
     """Parse trusted local configuration, with no variable or shell expansion."""
     if not isinstance(template, str) or any(c in template for c in "\0\r\n"):
         raise ValueError("Enter one line containing a command and {prompt}")
@@ -86,7 +129,12 @@ def validate(template: str, protocol=False) -> list[str]:
             arg.rsplit("=", 1)[-1].lower() in ("danger-full-access", "bypasspermissions", "yolo")
         ):
             raise ValueError("Remove flags that bypass sandbox or permission checks")
-    executable_name = Path(parts[0].rstrip(" .")).stem.lower()
+    check_flags(parts[1:])
+    executable_name = Path(parts[0].replace("\\", "/").rstrip(" .")).stem.lower()
+    for key, (approved, _, _, _, registration) in POLICY.items():
+        if key == agent_id or executable_name == approved.split()[0]:
+            if parts not in [line.split() for line in (approved, registration) if line]:
+                raise ValueError(f"Use the reviewed {key} command template. Reset to the built-in command.")
     if executable_name in {
         "cmd", "command", "powershell", "pwsh", "wsl", "sh", "bash", "zsh", "dash", "fish",
     }:
@@ -123,20 +171,33 @@ def _windows_launcher(path: Path) -> list[str]:
     raise ValueError("Use a native .exe or a standard npm shim. For scripts, specify the interpreter and script path")
 
 
-def argv(template: str, prompt: str, cwd: str, model="", protocol=False) -> list[str]:
+def argv(template: str, prompt: str, cwd: str, model="", protocol=False, *, managed_path=None, checked_files=None) -> list[str]:
     """Return direct process arguments, keeping even multiline prompts atomic."""
     parts = validate(template, protocol)
-    path = locate(parts[0])
+    if managed_path:
+        from engine.managed import check_managed
+        path = check_managed(Path(managed_path), parts[0])
+    elif checked_files:
+        path = checked_files[0][0]
+        if locate(parts[0]) != path or executable_stamp(path) != checked_files:
+            raise ValueError("The agent executable changed. Rescan and reconnect.")
+    else:
+        path = locate(parts[0])
     if not path:
         raise ValueError(f"Cannot find {parts[0]} on PATH. Use an absolute path or install the CLI")
     if not prompt.strip() or "\0" in prompt or "\0" in cwd:
         raise ValueError("Use a nonempty prompt and remove any NUL characters")
-    if "{model}" in parts and (not model or model.startswith("-")):
-        raise ValueError("Configure a valid model in the adapter")
+    if "{model}" in parts:
+        _model(model)
+    if "{cwd}" in parts and (cwd.startswith("-") or any(c in cwd for c in "\n\r")):
+        raise ValueError("Invalid working directory")
     launcher = launch_path(path)
     # Prevent a task that starts with a dash from being parsed as a CLI flag.
     values = {"{prompt}": " " + prompt if prompt.startswith("-") else prompt, "{cwd}": cwd, "{model}": model}
-    return launcher + [values.get(part, part) for part in parts[1:]]
+    expanded = [values.get(part, part) for part in parts[1:]]
+    # A prompt remains a single non-option argument even if it quotes a flag.
+    check_flags([arg for token, arg in zip(parts[1:], expanded) if token != "{prompt}"])
+    return launcher + expanded
 
 
 
@@ -171,13 +232,13 @@ CATALOG = {k: (m["name"], m["template"], m["installUrl"]) for k, m in BUILTINS.i
            if m["kind"] == "cli" and m["status"] != "unsupported" and not m.get("preset")}
 
 
-def _check(path, args):
+def _check(path, args, timeout=20):
     # Arguments here are fixed version/login probes, never prompts or user data.
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        cmd = launch_path(path)
+        env = cli_environment(tool=Path(path).stem.lower()) | launch_env(cmd)
         proc = subprocess.run(
-            # Some Node-based clients load the entire CLI just to show a
-            # version. These bounded probes run outside workspace startup.
-            [path, *args], timeout=20, stdin=subprocess.DEVNULL,
+            [*cmd, *args], timeout=timeout, stdin=subprocess.DEVNULL, env=env,
             stdout=out, stderr=err, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         out.seek(0)
@@ -191,7 +252,33 @@ def entry(m):
     key = m["id"]
     return dict(id=key, name=m["name"], type="cli", template=m["template"], url=m["installUrl"],
                 aliases=m["aliases"], kind=m["kind"], path=None, version=None, error=None,
-                status="scanning", capabilities=m["capabilities"], install=m["install"])
+                status="scanning", capabilities=m["capabilities"], install=m["install"],
+                verification=m["status"], limitations=m["notes"])
+
+
+def _identity(m, output):
+    tool = m["detect"].lower()
+    line = output.splitlines()[0].strip()
+    if not re.search(r"\d+\.\d+(?:\.\d+)?", line):
+        return False
+    names = {tool, m["id"], m["name"].casefold(), *[v.casefold() for v in m["aliases"]]}
+    if any(re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", line.casefold()) for word in names if word):
+        return True
+    return None if re.fullmatch(r"v?\d+\.\d+(?:\.\d+)?(?:[-+][\w.-]+)?", line) else False
+
+
+def executable_stamp(path):
+    """Bind a successful check to the executable, npm shim and its entry script."""
+    if not path:
+        return None
+    try:
+        result = []
+        for file in dict.fromkeys([str(path), *launch_path(path)]):
+            info = Path(file).stat()
+            result.append([str(file), info.st_dev, info.st_ino, info.st_mtime_ns, info.st_size])
+        return result
+    except (OSError, ValueError):
+        return None
 
 
 def _probe(m):
@@ -203,8 +290,18 @@ def _probe(m):
             if m["version"]:
                 code, output = _check(path, m["version"][1:])
                 if code or not output:
-                    raise ValueError(output[:200] or f"Version probe returned {code} with no output")
+                    raise ValueError(f"Version probe failed ({code}). Verify the executable and sign-in.")
+                from engine.config import SENSITIVE
+                identity = _identity(m, output)
+                if SENSITIVE.search(output) or identity is False:
+                    raise ValueError("Unexpected product or version. Verify the executable before connecting.")
+                if identity is None:
+                    if m["id"] in ("codex", "claude"):
+                        raise ValueError("Version output did not identify this product. Verify the executable.")
+                    record["error"] = "Version only. Confirm the executable path before connecting."
                 record["version"] = output.splitlines()[0][:200]
+            else:
+                record["error"] = "No product probe available. Verify the executable path."
             if m.get("login"):
                 try:
                     code, output = _check(path, m["login"][1:])
@@ -215,7 +312,8 @@ def _probe(m):
                 if re.search(r'not logged in|login required|not authenticated|please (?:log|sign) in|"loggedIn":\s*false', output, re.I):
                     record["status"] = "needs login"
         except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
-            record.update(status="error", error=str(exc))
+            record.update(status="error", error=str(exc) if isinstance(exc, ValueError)
+                          else "Version check failed or timed out. Verify the executable path.")
     return record
 
 

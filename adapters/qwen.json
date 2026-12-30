@@ -31,6 +31,6 @@
   ],
   "source": "https://qwenlm.github.io/qwen-code-docs/en/users/features/headless/",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Headless text mode. Configure credentials in Qwen Code and review its permissions before use."
 }

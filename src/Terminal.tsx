@@ -21,30 +21,38 @@ export function Terminal({ run }: { run: Run }) {
   useEffect(() => {
     let disposed = false
     let stop: (() => void) | undefined
-    const tail = new TerminalBuffer()
-    // Reload the disk tail on completion so short-lived runs and late subscribers
-    // always see the final output. Only one active viewport subscribes to live data.
-    async function start() {
-      let seen = false
-      if (live) {
-        stop = await listen<{id: string, text: string}>('output', ({ payload }) => {
-          if (!disposed && payload.id === run.id) {
-            seen = true
-            setInfo('')
-            setLines(tail.append(payload.text))
-          }
-        })
-        if (disposed) return stop()
-      }
-      const log = await call<string>('run.log', { id: run.id })
-      if (!disposed && !seen) {
-        setLines(tail.append(log))
-        setInfo(log ? '' : live ? 'Waiting for output…' : 'No terminal output.')
+    // Events can race the first read, be coalesced, or arrive out of order.
+    // Replace the entire bounded window from one authoritative disk read.
+    let dirty = false, reading = false, timer = 0, position = ''
+    function invalidate() {
+      dirty = true
+      if (!reading && !timer && !disposed) timer = window.setTimeout(snapshot, 95)
+    }
+    async function snapshot() {
+      timer = 0
+      dirty = false
+      reading = true
+      try {
+        const log = await call<{text:string, offset:number, end:number, attempt:string}>('run.log', { id: run.id, window:true })
+        if (disposed) return
+        const next = [log.attempt, log.offset, log.end].join('/')
+        if (position !== next) setLines(new TerminalBuffer().append(log.text))
+        position = next
+        setInfo(log.text ? '' : live ? 'Waiting for output…' : 'No terminal output.')
+      } catch (e) {
+        if (!disposed) setInfo(message(e))
+      } finally {
+        reading = false
+        if (dirty) invalidate()
       }
     }
-    void start().catch(e => { if (!disposed) setInfo(message(e)) })
-    return () => { disposed = true; stop?.() }
-  }, [run.id, live])
+    if (live) void listen<{id:string}>('output', ({payload}) => {
+      if (payload.id === run.id) invalidate()
+    }).then(off => { if (disposed) off(); else { stop = off; invalidate() } }).catch(e => setInfo(message(e)))
+    invalidate()
+    const poll = live ? window.setInterval(invalidate, 3000) : 0
+    return () => { disposed = true; clearTimeout(timer); clearInterval(poll); stop?.() }
+  }, [run.id, live, run.goal?.iteration])
   useLayoutEffect(() => {
     if (follow) ref.current!.scrollTop = ref.current!.scrollHeight
   }, [lines, follow, height])

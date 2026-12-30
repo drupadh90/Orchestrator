@@ -25,6 +25,6 @@
   ],
   "source": "https://github.com/invariant-hq/mentat/blob/main/doc/manual/headless.md",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Invariant’s OCaml coding agent. Reviews that require a person are denied. Windows requires WSL2 and a compatible bridge. Check the executable identity before use."
 }

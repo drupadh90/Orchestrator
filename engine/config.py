@@ -67,16 +67,31 @@ def _read(file, limit=LIMIT):
         raise ValueError("Invalid configuration JSON") from None
 
 
-def data_root(home: Path) -> Path:
+def scrub(value):
+    if isinstance(value, str):
+        return "[withheld]" if SENSITIVE.search(value) else value
+    if isinstance(value, list):
+        return [scrub(x) for x in value]
+    if isinstance(value, dict):
+        return {k: ({} if k == "env" else scrub(v)) for k, v in value.items()}
+    return value
+
+
+def data_root(home: Path, warn=None) -> Path:
     home = _local(home)
     try:
         pointer = _local(home / "location.json")
         if pointer.exists():
             selected = _read(pointer, 16384)
-            return _workspace(selected["path"], home)
-    except (KeyError, TypeError, ValueError, OSError):
-        # A missing external drive should not disable the folder picker.
-        pass
+            target = _workspace(selected["path"], home)
+            if target != home and not (target / "workspace.sqlite3").is_file():
+                raise ValueError("Selected workspace database is missing")
+            return target
+        if (home / ".location-set").exists():
+            raise ValueError("Workspace pointer is missing")
+    except (KeyError, TypeError, ValueError, OSError, RecursionError):
+        if warn:
+            warn("Saved workspace unavailable or invalid. Showing the default folder. Reconnect the drive or choose a workspace in Settings.")
     return home
 
 
@@ -92,6 +107,8 @@ def _metadata(item):
             or key == "all" or not item["name"].strip() or len(item["name"]) > 80
             or (key in agents.CATALOG) != (kind == "cli")):
         raise ValueError("Invalid agent identity")
+    if key in agents.BUILTINS and kind != "cli":
+        raise ValueError("Reserved built-in agent ID")
     if any(SENSITIVE.search(v) or any(ord(c) < 32 for c in v) for v in item.values()):
         raise ValueError("Remove credentials or control characters from the configuration")
     record = dict(item, env={})
@@ -106,6 +123,7 @@ def _metadata(item):
     elif kind in ("cli", "custom"):
         if len(item["template"]) > 4096:
             raise ValueError("The command template is too long")
+        agents.validate(item["template"], agent_id=key)
         path = agents.resolve(item["template"])
         if kind == "cli":
             record["name"] = agents.CATALOG[key][0]
@@ -122,20 +140,24 @@ class Config:
         home = self.home
         pointer = _local(home / "location.json")
         folder = _workspace(path, home)
-        previous = self.root
-        if folder != previous:
+        if folder != self.root or self.warning:
             pending = home / f"location-{uuid.uuid4().hex}.tmp"
             try:
-                self.open_root(folder)
-                self.put("workspaceFormat", 1)
                 with pending.open("x", encoding="utf-8") as stream:
                     json.dump({"path": str(folder)}, stream)
                     stream.flush()
                     os.fsync(stream.fileno())
-                pending.replace(pointer)
-            except Exception:
-                self.open_root(previous)
-                raise
+                if folder != self.root:
+                    self.open_root(folder, pending, pointer)
+                else:
+                    pending.replace(pointer)
+                self.warning = ""
+                try:
+                    _local(home / ".location-set").touch()
+                except OSError:
+                    self.warn("Cannot write workspace recovery marker.")
+            finally:
+                pending.unlink(missing_ok=True)
         self.emit("changed", {})
         return self.settings()
 
@@ -190,7 +212,9 @@ class Config:
         self.emit("changed", {})
 
     def configure(self, method, p):
-        if method in ("settings.location", "config.import") and (self.requests or self.list_runs(active=True)):
+        if method in ("settings.location", "config.import") and (
+                self.requests or self.list_runs(active=True) or getattr(self, "connect_busy", False)
+                or getattr(self, "voice_active", False)):
             raise ValueError("Finish all runs and model requests before changing the workspace")
         path = _local(p["path"])
         if method == "settings.location":

@@ -17,7 +17,7 @@
   ],
   "source": "https://docs.github.com/en/rest/agent-tasks/agent-tasks",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Submission only. Preview for Copilot Business or Enterprise. Use owner/repo@branch and a user token with Agent tasks read and write. Test only reads the task list. A remote branch may be created. Automatic PR creation is off. Stop does not cancel submitted work.",
   "preset": true,
   "provider": "copilot-cloud"

@@ -26,6 +26,6 @@
   ],
   "source": "https://github.com/OpenHands/docs/blob/main/openhands/usage/cli/ide/overview.mdx",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Legacy CLI. Selects ACP’s ask-first policy over unattended headless mode. Upstream requires WSL on Windows. A WSL-only installation needs a trusted native bridge."
 }

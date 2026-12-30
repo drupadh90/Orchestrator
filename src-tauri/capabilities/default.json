@@ -1,1 +1,11 @@
-{"identifier":"desktop","windows":["main"],"permissions":["core:default","dialog:allow-message","dialog:allow-open","dialog:allow-save"]}
+{
+  "identifier": "desktop",
+  "windows": ["main"],
+  "permissions": [
+    "core:app:allow-name", "core:app:allow-version",
+    "core:event:allow-listen", "core:event:allow-unlisten",
+    "dialog:allow-message", "dialog:allow-open", "dialog:allow-save",
+    "allow-rpc", "allow-window-idle", "allow-latest-version", "allow-open-link",
+    "allow-store-key", "allow-has-key", "allow-remove-key"
+  ]
+}

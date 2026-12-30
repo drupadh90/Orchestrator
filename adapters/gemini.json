@@ -30,6 +30,6 @@
   ],
   "source": "https://geminicli.com/docs/cli/tutorials/automation/",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Legacy CLI. Google directs new users to Antigravity. Check access before depending on Gemini CLI."
 }

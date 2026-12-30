@@ -25,7 +25,7 @@
   ],
   "source": "https://docs.devin.ai/cli/reference/commands",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Devin Local. Print mode fails in untrusted workspaces. Review trust in the CLI first. The default template preserves workspace and tool permission checks.",
   "login": [
     "devin",

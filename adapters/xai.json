@@ -18,7 +18,7 @@
   ],
   "source": "https://docs.grok.com/developers/grok-4-7",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Chat only. Set a model ID and connect in API model.",
   "preset": true,
   "provider": "xai"

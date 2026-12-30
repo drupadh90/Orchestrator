@@ -50,8 +50,11 @@ def test_acp_session_and_text_stream(tmp_path):
 
 @pytest.mark.parametrize("mode", ["permission", "elicitation"])
 def test_denies_client_actions(tmp_path, mode):
-    with pytest.raises(ValueError, match="denied"):
-        run(tmp_path, mode)
+    if mode == "permission":
+        assert run(tmp_path, mode) == "Continuing without permission"
+    else:
+        with pytest.raises(ValueError, match="denied"):
+            run(tmp_path, mode)
     assert (tmp_path / "denied").exists()
 
 

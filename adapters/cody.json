@@ -26,6 +26,6 @@
   ],
   "source": "https://sourcegraph.com/docs/cody/clients/install-cli",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Chat-only. Requires an account with Cody access. Sourcegraph has announced end of life for January 31, 2027."
 }

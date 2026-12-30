@@ -29,6 +29,6 @@
   ],
   "source": "https://aider.chat/docs/config/options.html",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Configure the model in Aider. Automatic commits are disabled. Tasks that require an interactive answer can stall."
 }

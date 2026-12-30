@@ -13,7 +13,7 @@ class Chat:
     def init_chat(self):
         self._project_cache = {}
         self._remote_review = None
-        self.db.executescript("""
+        self.schema("""
             CREATE TABLE IF NOT EXISTS messages(
                 project TEXT NOT NULL, role TEXT, body TEXT, run_ids TEXT);
             CREATE INDEX IF NOT EXISTS conversations ON messages(project);
@@ -27,9 +27,10 @@ class Chat:
         if project["error"]:
             raise ValueError(project["error"])
         paths = self.get("projects", [])
-        if project["path"] not in paths:
-            self.put("projects", paths + [project["path"]])
-        self.save({"project": project["path"]})
+        with self.atomic():
+            if project["path"] not in paths:
+                self.put("projects", paths + [project["path"]])
+            self.save({"project": project["path"]})
         self._project_cache[project["path"]] = project
         self.emit("changed", {})
         return project
@@ -60,6 +61,9 @@ class Chat:
 
     def chat(self, p):
         text = p["prompt"].strip()
+        from engine.config import SENSITIVE
+        if SENSITIVE.search(text):
+            raise ValueError("Remove credentials from the prompt. Use the connection settings for keys.")
         if not text or len(text) > 16000:
             raise ValueError("Enter a task up to 16,000 characters")
         path = p.get("project", "")
@@ -68,7 +72,7 @@ class Chat:
         catalog = self.catalog()
         available = {a["id"]: a for a in catalog if a["connected"]}
         if p.get("planToken"):
-            plan, self._plan = self._plan, None
+            plan = self._plan
             if (not plan or plan["token"] != p["planToken"] or time.monotonic() > plan["expires"]
                     or (text, path, p.get("refs", [])) != (plan["text"], plan["path"], plan["raw_refs"])
                     or [str(Path(ref).resolve(strict=True)) for ref in plan["raw_refs"]] != plan["refs"]
@@ -139,7 +143,7 @@ class Chat:
             # Preserve explicit review of suggestions from legacy Smart Mode workspaces.
             if config["conductor"] and not config["brainSetup"] and available:
                 return self.propose(text, list(available))
-            return self.brainstorm(text, path, catalog, interpret)
+            return self.brainstorm(text, path, catalog, interpret, p.get("session", ""))
         return interpret(None) if not available else dict(kind="pick", agents=list(available),
                                                         text="Which agent should handle this task?")
 
@@ -153,6 +157,17 @@ class Chat:
         refs = p.get("refs", [])
         if not isinstance(refs, list) or len(refs) > 40:
             raise ValueError("Attach up to 40 local references")
+        from engine.config import SENSITIVE
+        for item in refs:
+            if not isinstance(item, str) or not Path(item).is_absolute() or Path(item).drive.startswith("\\\\"):
+                raise ValueError("Use absolute local references")
+            for candidate in (Path(item), Path(item).resolve()):
+                if (SENSITIVE.search(str(candidate)) or any(
+                        part.casefold() in {".ssh", ".aws", ".gnupg", ".azure", ".kube", ".git", ".npmrc",
+                                            "id_rsa", "id_ed25519", "credentials.json", "auth.json"}
+                        or part.casefold().startswith(".env") or part.lower().endswith((".pem", ".key", ".pfx"))
+                        for part in candidate.parts)):
+                    raise ValueError("Sensitive reference paths cannot be attached")
         refs = [str(Path(item).resolve(strict=True)) for item in refs]
         if sum(map(len, refs)) > 8000:
             raise ValueError("The combined reference paths are too long for a command")
@@ -160,7 +175,9 @@ class Chat:
         if project["error"]:
             raise ValueError(project["error"])
         bindings = {key: available[key] for key in tasks}
-        editors = [k for k, a in bindings.items() if "edit-files" in a.get("capabilities", [])]
+        editors = [k for k, a in bindings.items() if a.get("editVerified") and "edit-files" in a.get("capabilities", [])]
+        if text.casefold().startswith("goal:") and len(editors) != len(bindings):
+            return answer("Goals require live file-edit verification for each worker. Check the Connect board.")
         if not project["git"]:
             if any(a.get("fileProposal") for a in bindings.values()):
                 raise ValueError("Model file proposals require an isolated Git worktree")
@@ -200,10 +217,9 @@ class Chat:
         plan = dict(path=path, text=text, tasks=tasks, refs=refs, bindings=bindings, base=base,
                     settings=settings, checks=per_editor, revision=self.catalog_revision)
         new_project = project["git"] and path not in self.get("reviewedProjects", [])
-        if (suggested or len(tasks) > 1 or checks or goal or
+        if (p.get("voice") is True or suggested or len(tasks) > 1 or checks or goal or
                 (new_project and (settings["brainSetup"] or settings["brainTier"] != "rules"))):
             token = uuid.uuid4().hex
-            self._plan = dict(plan, token=token, raw_refs=list(p.get("refs", [])), expires=time.monotonic() + 300)
             lines = [path, *[f"@{k} · {task}" for k, task in tasks.items()]]
             if refs:
                 lines.append("References\n" + "\n".join(refs))
@@ -218,15 +234,23 @@ class Chat:
                 lines.append("Chat and report bots receive one message each.")
             if warning:
                 lines.append(warning)
+            if SENSITIVE.search("\n\n".join(lines)):
+                raise ValueError("Cannot approve a plan containing sensitive details. Review the worker configuration.")
+            self._plan = dict(plan, token=token, raw_refs=list(p.get("refs", [])), expires=time.monotonic() + 300)
             return dict(kind="plan", token=token, text="\n\n".join(lines), parallel=len(tasks) > 1)
         if external:
-            ticket, self._remote_review = self._remote_review, None
+            if SENSITIVE.search(warning):
+                raise ValueError("Check the worker configuration. External action details contain sensitive data.")
+            ticket = self._remote_review
             identity = (path, tasks, refs, external)
             if not ticket or ticket != (p.get("remoteToken"), identity):
                 token = uuid.uuid4().hex
                 self._remote_review = token, identity
                 return dict(kind="remote", token=token, text=warning)
-        return self._submit(plan, False)
+        result = self._submit(plan, False)
+        if external:
+            self._remote_review = None
+        return result
 
     def _submit(self, plan, parallel):
         group = uuid.uuid4().hex[:12]
@@ -253,6 +277,8 @@ class Chat:
             if plan.get("token"):
                 self.put("reviewedProjects", list(dict.fromkeys(self.get("reviewedProjects", []) + [path])))
             self.db.execute("COMMIT")
+            if plan.get("token"):
+                self._plan = None
         except Exception:
             self.db.execute("ROLLBACK")
             raise

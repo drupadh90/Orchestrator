@@ -223,7 +223,7 @@ def test_drop_in_http_adapter_wires_alias_and_revokes_connection_on_endpoint_cha
     manifest = dict(id="reviewer", name="Private Reviewer", aliases=["proofreader"], kind="http",
                     endpoint="http://127.0.0.1:3541/run", auth="none", capabilities=["chat", "reports"],
                     install=[], installUrl="https://example.invalid/install", template="", detect="",
-                    version=[], stream="jsonl", extract="response", cancel="disconnect", status="tested-fake",
+                    version=[], stream="jsonl", extract="response", cancel="disconnect", status="fixture-tested",
                     notes="Fixture", source="https://example.invalid/docs", checked="2026-12-27")
     path.write_text(json.dumps(manifest))
     inbox = Queue()
@@ -300,7 +300,7 @@ def test_cloud_review_is_single_use_and_bound_to_target_and_task(session, wire, 
     worker.call("credential.reply", {"request": run["id"], "key": KEY})
     inbox.get(timeout=5)()
     report = worker.get_report(run["id"])
-    assert report["status"] == "succeeded" and "Submitted" in report["summary"]
+    assert report["status"] == "submitted" and "Submitted" in report["summary"]
     assert report["files"] == [] and report["duration"] >= 0 and report["tests"] == ""
     assert worker.chat(approved)["kind"] == "remote"
     assert len(wire[1]) == 1 and wire[1][0][3] == "/agents/repos/user/other/tasks"

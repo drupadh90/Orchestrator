@@ -144,16 +144,19 @@ def test_start_stream_switch_and_retire(managed):
     assert not managed.status()["awake"] and managed.status()["usedMiB"] == 0
 
 
-def test_runtime_rechecks_every_executable_and_rejects_unexpected_dll(managed):
+def test_runtime_rebuilds_from_verified_archive_and_quarantines_unknown_files(managed):
     runtime = local._runtime(managed.folder, lambda: None)
     unexpected = runtime / "extra.dll"
     unexpected.write_bytes(b"untrusted")
-    with pytest.raises(ValueError, match="changed"):
-        local._runtime(managed.folder, lambda: None)
-    unexpected.unlink()
-    (runtime / "llama-server.exe").write_bytes(b"untrusted")
-    with pytest.raises(ValueError, match="changed"):
-        local._runtime(managed.folder, lambda: None)
+    assert not local._runtime_ok(managed.folder)
+    assert local._runtime(managed.folder, lambda: None) == runtime
+    assert local._runtime_ok(managed.folder) and not unexpected.exists()
+    assert any((p / "extra.dll").exists() for p in managed.folder.glob(".previous-runtime-*"))
+    exe = runtime / "llama-server.exe"
+    exe.write_bytes(b"untrusted")
+    assert not local._runtime_ok(managed.folder)
+    local._runtime(managed.folder, lambda: None)
+    assert exe.read_bytes() == b"inert test"
 
 
 def test_generation_deadline_terminates_slow_server(managed):
@@ -181,6 +184,7 @@ def test_manual_stop_interrupts_server_and_preserves_model(managed):
     thread.join(timeout=5)
     assert not thread.is_alive() and errors and proc.poll() is not None
     assert managed.status()["tiers"][0]["installed"]
+    assert not managed.status()["error"]
 
 
 def test_truncated_reply_and_invalid_files_do_not_leave_a_server(managed):
@@ -195,3 +199,127 @@ def test_truncated_reply_and_invalid_files_do_not_leave_a_server(managed):
     with pytest.raises(ValueError, match="corrupt"):
         managed.generate("low", "prompt", 15, lambda *_: None)
     assert not managed.status()["awake"] and not list(managed.folder.glob(".llama-*"))
+
+
+def test_digest_recheck_when_same_size_content_changes(origin, monkeypatch):
+    asset, path, _, _ = origin
+    path.write_bytes(DATA)
+    assert assets.cached(path, asset) is None
+    assert assets.verified(path, asset) and assets.cached(path, asset)
+    with monkeypatch.context() as changes:
+        changes.setattr(assets.hashlib, "sha256", lambda: pytest.fail("rehash"))
+        assert assets.verified(path, asset)
+    import os
+    last = path.stat().st_mtime
+    path.write_bytes(b"x" * len(DATA))
+    os.utime(path, (last, last + 3))
+    assert assets.cached(path, asset) is None
+    assert not assets.verified(path, asset) and assets.cached(path, asset) is False
+
+
+def test_corrupt_resumed_transfer_rolls_back_prefix(origin):
+    asset, path, part, _ = origin
+    part.write_bytes(DATA[:4])
+    with pytest.raises(ValueError, match="Original partial retained"):
+        assets.fetch(path.parent, dict(asset, sha256="f" * 64), lambda _: None, lambda: None)
+    assert part.read_bytes() == DATA[:4] and not path.exists()
+
+
+def test_pause_interrupts_blocked_network_read(monkeypatch, origin):
+    asset, path, _, _ = origin
+    pending, release, stop = threading.Event(), threading.Event(), threading.Event()
+
+    def blocked(url, offset):
+        pending.set()
+        release.wait(10)
+        raise TimeoutError()
+
+    monkeypatch.setattr(assets, "_response", blocked)
+    brain = local.LocalBrain(path.parent, lambda *_: None)
+    brain._stop = stop
+    worker = threading.Thread(target=brain._download, args=([("low", asset)], stop))
+    worker.start()
+    try:
+        assert pending.wait(5)
+        brain.manage(dict(action="pause"))
+        worker.join(timeout=2)
+        assert not worker.is_alive() and brain.download["phase"] == "paused"
+        assert not path.exists()
+    finally:
+        release.set()
+        brain.close()
+
+
+def test_transient_download_errors_retry_five_times_without_progress_regression(origin, monkeypatch):
+    asset, path, _, _ = origin
+    history, waits = [], []
+    brain = local.LocalBrain(path.parent, lambda name, data: history.append(data) if name == "brain.progress" else None)
+    stop = threading.Event()
+    monkeypatch.setattr(stop, "wait", waits.append)
+
+    def fail(_, model, progress, check):
+        progress(model["size"] - len(waits))
+        raise TimeoutError("transfer timed out")
+
+    monkeypatch.setattr(local, "fetch", fail)
+    brain._download([("low", asset)], stop)
+    assert waits == [1, 2, 4, 8, 16]
+    assert [d["received"] for d in history] == sorted(d["received"] for d in history)
+    assert "transfer timed out" in brain.download["error"]
+    assert "transfer timed out" in (brain.folder / "brain.log").read_text()
+    assert brain.download["phase"] == "failed" and brain.download["done"]
+
+
+def test_context_budget_trims_history_before_user_message(managed):
+    context = {"connected": {"a": ["chat"], "b": ["chat"]}, "conversation": [["user", "x" * 5000]]}
+    prompt = instruction("Plan a test", context)
+    assert managed.generate("low", prompt, 15, lambda _: None) == '{"action":"check_status"}'
+    with pytest.raises(ValueError, match="after trimming history"):
+        managed.generate("low", instruction("x" * 3000, context), 15, lambda _: None)
+    assert "2048" in managed.status()["error"]
+    assert "2048" in (managed.folder / "brain.log").read_text()
+
+
+def test_unaddressed_plans_permit_connected_agents():
+    payload = local._plan_payload(instruction("Plan a migration", {"connected": {"ax": [], "by": []}}))
+    variants = payload["response_format"]["schema"]["oneOf"]
+    route = next(s["properties"] for s in variants if s["properties"]["action"]["const"] == "route_task")
+    assert route["agent"]["enum"] == ["ax", "by"]
+
+
+def test_download_state_restored_across_worker_restart(origin):
+    asset, path, _, _ = origin
+    brain = local.LocalBrain(path.parent, lambda *_: None)
+    brain.folder.mkdir()
+    part = brain.folder / (local.TIERS["low"]["file"] + ".part")
+    part.write_bytes(DATA)
+    status = brain.status()
+    assert status["download"]["tier"] == "low" and status["download"]["phase"] == "paused"
+    assert status["download"]["received"] == len(DATA)
+    brain.manage({"action": "cancel"})
+    assert not part.exists() and brain.status()["download"] is None
+
+
+def test_log_redaction(tmp_path):
+    local._log(tmp_path, "Failure: https://example.invalid/path?token=secret")
+    local._log(tmp_path, "prompt: private input")
+    local._log(tmp_path, "Authorization: Bearer token")
+    data = (tmp_path / "brain.log").read_text()
+    assert not any(s in data for s in ("secret", "private input", "Bearer", "example.invalid"))
+
+
+def test_crash_surfaces_stderr_exit_and_retry(managed):
+    with pytest.raises((OSError, ValueError)):
+        managed.generate("low", "crash", 15, lambda _: None)
+    error = managed.status()["error"]
+    assert "failed to allocate tensors" in error
+    assert "llama-server exit 17" in error
+    assert "failed to allocate tensors" in (managed.folder / "brain.log").read_text(encoding="utf-8")
+    managed.generate("low", "ready", 15, lambda _: None)
+    assert not managed.status()["error"]
+
+
+def test_verified_runtime_repair_avoids_repeated_backup(managed):
+    local._runtime(managed.folder, lambda: None)
+    local._runtime(managed.folder, lambda: None, force=True)
+    assert not list(managed.folder.glob(".previous-runtime-*"))

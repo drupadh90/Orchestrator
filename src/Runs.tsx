@@ -1,3 +1,4 @@
+import { confirm } from '@tauri-apps/plugin-dialog'
 import { lazy, Suspense } from 'preact/compat'
 import { useEffect, useState } from 'preact/hooks'
 import { Square, TerminalSquare } from 'lucide-preact'
@@ -19,10 +20,26 @@ function Clock({ run }: { run: Run }) {
 export function RunDrawer({ run, close }: { run: Run, close: () => void }) {
   const [error, setError] = useState('')
   const [stopping, setStopping] = useState(false)
+  const [changing, setChanging] = useState(false)
+  const waiting = changing ? 'Wait for the goal to update' : stopping
+    ? run.disconnectOnly && run.status === 'running' ? 'Disconnecting from the worker' : 'Waiting for the worker to stop'
+    : undefined
+  async function pause() {
+    if (changing) return
+    setChanging(true)
+    try { await call('goal.control', { id: run.id, action: run.goal?.phase === 'paused' ? 'resume' : 'pause' }) }
+    catch (e) { setError(message(e)) }
+    finally { setChanging(false) }
+  }
   async function stop() {
     if (stopping) return
     setStopping(true)
     try {
+      const disconnect = run.disconnectOnly && run.status === 'running'
+      if (!await confirm(disconnect ? 'Stop watching this run? The provider may continue processing it.' : 'Stop this run and any remaining iterations?', { title: '@' + run.agent, kind:'warning', okLabel: disconnect ? 'Disconnect' : 'Stop run' })) {
+        setStopping(false)
+        return
+      }
       await call('run.stop', { id: run.id })
     } catch (e) {
       setError(message(e))
@@ -31,17 +48,17 @@ export function RunDrawer({ run, close }: { run: Run, close: () => void }) {
   }
   return (
     <Modal title={`@${run.agent}   /   ${run.test ? 'Connection test' : 'Run details'}`} close={close}
-      drawer escape={active(run) ? stop : close}>
+      drawer>
       <div class="drawer-content">
         <div class="flex items-center gap-4">
           <RunStatus status={run.status} />
           <Clock run={run} />
           {active(run) && run.goal && <button type="button" class="button small"
-            onClick={() => call('goal.control', { id: run.id, action: run.goal?.phase === 'paused' ? 'resume' : 'pause' }).catch(e => setError(message(e)))}>
+            disabled={!!waiting} title={waiting} onClick={pause}>
             {run.goal.phase === 'paused' ? 'Resume' : 'Pause'}
           </button>}
-          {active(run) && <button class="button small ml-auto" disabled={stopping} onClick={stop}>
-            <Square size={12} />{run.disconnectOnly && run.status === 'running' ? (stopping ? 'Disconnecting…' : 'Disconnect · Esc') : (stopping ? 'Stopping…' : 'Stop · Esc')}
+          {active(run) && <button class="button small ml-auto" disabled={!!waiting} title={waiting} onClick={stop}>
+            <Square size={12} />{run.disconnectOnly && run.status === 'running' ? (stopping ? 'Disconnecting…' : 'Disconnect') : (stopping ? 'Stopping…' : 'Stop')}
           </button>}
         </div>
         {run.disconnectOnly && <p class="warning">{run.submissionOnly ? 'Submission only.' : 'Waiting for a reply through the bridge.'} Disconnecting cannot cancel a task the service received. Check its status with the provider.</p>}
@@ -51,7 +68,7 @@ export function RunDrawer({ run, close }: { run: Run, close: () => void }) {
         {run.branch && <code class="file-path">{run.branch}</code>}
         {(error || run.error) && <Notice text={error || run.error} />}
         <div class="flex gap-2 items-center muted text-xs">
-          <TerminalSquare size={15} />Terminal<span class="ml-auto">Last 2,000 lines</span>
+          <TerminalSquare size={15} />Read-only log<span class="ml-auto">Last 2,000 lines</span>
         </div>
         <Suspense fallback={<p>Opening terminal…</p>}><Terminal run={run} /></Suspense>
       </div>

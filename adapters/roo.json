@@ -26,6 +26,6 @@
   ],
   "source": "https://github.com/RooCodeInc/Roo-Code/blob/main/apps/cli/README.md",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Archived upstream. For an existing CLI with a working provider only. Manual approval is required. Tasks that request approval may block or fail in print mode."
 }

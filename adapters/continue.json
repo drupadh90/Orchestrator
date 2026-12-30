@@ -29,6 +29,6 @@
   ],
   "source": "https://docs.continue.dev/cli/headless-mode",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Read-only by default. Headless mode excludes tools that would ask permission. Review existing Continue policies."
 }

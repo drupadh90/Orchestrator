@@ -11,7 +11,9 @@ import threading
 import time
 
 LIMIT = 1024 * 1024
-CLIENT = {"name": "orchestrator", "version": "0.2.0"}
+from engine import __version__
+
+CLIENT = {"name": "orchestrator", "version": __version__}
 MCP_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 MODERN = "2026-07-28"
 
@@ -215,6 +217,7 @@ class _Stdio:
             return
         if method == "session/request_permission":
             self.send(id=request_id, result={"outcome": {"outcome": "cancelled"}})
+            return
         else:
             self.send(id=request_id, error={"code": -32601, "message": "Client method unavailable"})
         raise ValueError(f"Client request denied. This run cannot approve {method[:120]}")
@@ -396,7 +399,9 @@ def execute(kind, argv, cwd, prompt, options, cancel, emit):
     if type(timeout) not in (int, float) or not 0 < timeout <= 3600:
         raise ValueError("Invalid protocol timeout")
     try:
-        rpc = _Stdio(argv, cwd, cancel, emit, timeout, {**os.environ, **options.get("env", {})})
+        from engine.agents import cli_environment
+        env = cli_environment(options.get("env"), options.get("id", ""))
+        rpc = _Stdio(argv, cwd, cancel, emit, timeout, env)
         try:
             if kind == "mcp":
                 return call_mcp(rpc, prompt, cwd, options, emit)

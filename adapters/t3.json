@@ -18,7 +18,7 @@
   "template": "t3 thread start --wait {cwd} {prompt}",
   "stream": "plain",
   "extract": "terminal-tail",
-  "cancel": "process-tree",
+  "cancel": "disconnect",
   "capabilities": [
     "chat",
     "edit-files",
@@ -27,6 +27,6 @@
   ],
   "source": "https://github.com/pingdotgg/t3code/blob/main/docs/user/outside-agents.md",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Local t3 0.1.16 project add and thread start help verified. Requires a running T3 server with local execution. On confirmation, registers each new check or task folder as a persistent project. Manage those projects in T3. Stop ends the waiting client only. Check the server thread before reviewing or discarding changes."
 }

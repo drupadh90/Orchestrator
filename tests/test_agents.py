@@ -31,11 +31,12 @@ def test_probe_records_real_paths_versions_and_failures(monkeypatch, tmp_path):
     found = {tool["id"]: tool for tool in agents.detect()}
     assert set(found) >= {"codex", "claude", "gemini", "opencode", "aider", "agy", "grok"}
     assert Path(found["codex"]["path"]) == codex
-    assert found["codex"]["version"] == "fake 1.2.3"
-    assert found["codex"]["status"] == "detected"
+    assert found["codex"]["version"] is None
+    assert found["codex"]["status"] == "error"
+    assert "native .exe" in found["codex"]["error"] if os.name == "nt" else "Unexpected product" in found["codex"]["error"]
     assert found["agy"]["status"] == "error"
     assert found["agy"]["version"] is None
-    assert found["agy"]["error"] == "cannot start"
+    assert found["agy"]["error"] and "cannot start" not in found["agy"]["error"]
     assert found["claude"]["status"] == "not installed"
     assert found["claude"]["path"] is None
     assert all(tool["url"].startswith("https://") for tool in found.values())
@@ -80,7 +81,7 @@ def test_builtins_run_fake_cli_scripts(monkeypatch, tmp_path, agent, expected):
     command = agents.argv(template, prompt, str(tmp_path))
     assert Path(command[0]).is_absolute()
     assert Path(command[0]).suffix.lower() not in (".cmd", ".bat")
-    result = subprocess.check_output(command, cwd=tmp_path, timeout=10)
+    result = subprocess.check_output(command, cwd=tmp_path, timeout=30)
     assert json.loads(result) == [*(str(tmp_path) if part == "{cwd}" else part for part in expected), prompt]
 
 

@@ -29,6 +29,6 @@
   ],
   "source": "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/cli.md",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Read-only review. This profile selects inspection tools and disables extension and MCP tools. Requires a configured Pi provider."
 }

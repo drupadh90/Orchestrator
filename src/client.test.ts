@@ -20,13 +20,21 @@ describe('desktop transport', () => {
     const result = { agents: [], projects: [] }
     vi.mocked(invoke).mockResolvedValueOnce(result)
     await expect(call('bootstrap', { rescan: true })).resolves.toBe(result)
-    expect(invoke).toHaveBeenLastCalledWith('rpc', { method: 'bootstrap', params: { rescan: true } })
+    expect(invoke).toHaveBeenLastCalledWith('rpc', { requestId: expect.any(String), method: 'bootstrap', params: { rescan: true } })
+  })
+  it('uses the original ticket to rejoin a timed-out request', async () => {
+    const before = vi.mocked(invoke).mock.calls.length
+    vi.mocked(invoke).mockRejectedValueOnce('No reply to chat within 210s').mockResolvedValueOnce('ok')
+    await expect(call('chat',{prompt:'hello'})).resolves.toBe('ok')
+    const calls = vi.mocked(invoke).mock.calls.slice(before)
+    expect(calls).toHaveLength(2)
+    expect(calls[0]).toEqual(calls[1])
   })
   it('propagates the exact desktop error for display', async () => {
     const reason = 'Agent failed (code 2)\nunknown option'
     vi.mocked(invoke).mockRejectedValueOnce(reason)
     await expect(call('bootstrap')).rejects.toBe(reason)
-    expect(invoke).toHaveBeenLastCalledWith('rpc', { method: 'bootstrap', params: {} })
+    expect(invoke).toHaveBeenLastCalledWith('rpc', { requestId: expect.any(String), method: 'bootstrap', params: {} })
     expect(message(reason)).toBe(reason)
     expect(message(new Error(reason))).toBe(reason)
     expect(message({ message: reason })).toBe(reason)

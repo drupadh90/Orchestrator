@@ -23,6 +23,6 @@
   ],
   "source": "https://github.com/agentclientprotocol/registry/blob/main/cursor/agent.json",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Targets the Cursor distribution recorded in the ACP registry. Requires a compatible cursor-agent executable on PATH. The Windows .cmd wrapper alone may be rejected. Current Cursor docs redirect to Grok Build."
 }

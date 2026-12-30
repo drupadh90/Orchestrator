@@ -3,8 +3,8 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useRef } from 'preact/hooks'
 import type { Run } from './client'
 
-export function Modal({ title, close, escape = close, drawer, wide, children }: {
-  title: string, close: () => void, escape?: () => void, drawer?: boolean, wide?: boolean, children: ComponentChildren
+export function Modal({ title, close, escape = close, closeBlocked, drawer, wide, children }: {
+  title: string, close: () => void, escape?: () => void, closeBlocked?: string, drawer?: boolean, wide?: boolean, children: ComponentChildren
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -14,10 +14,10 @@ export function Modal({ title, close, escape = close, drawer, wide, children }: 
   }, [])
   return (
     <dialog ref={ref} class={drawer ? 'drawer' : wide ? 'wide' : ''} aria-label={title}
-      onCancel={event => { event.preventDefault(); escape() }}>
+      onCancel={event => { event.preventDefault(); if (!closeBlocked) escape() }}>
       <div class="dialog-title flex items-center justify-between gap-3">
         <h3>{title}</h3>
-        <button type="button" class="icon" aria-label="Close" onClick={close}><X size={18} /></button>
+        <button type="button" class="icon" aria-label="Close" disabled={!!closeBlocked} title={closeBlocked} onClick={close}><X size={18} /></button>
       </div>
       {children}
     </dialog>
@@ -25,7 +25,7 @@ export function Modal({ title, close, escape = close, drawer, wide, children }: 
 }
 
 export function RunStatus({ status }: Pick<Run, 'status'>) {
-  return <span class={`status capitalize ${status === 'succeeded' || status === 'running' ? 'positive' : status === 'failed' ? 'warning' : ''}`}>
+  return <span class={`status capitalize ${status === 'succeeded' || status === 'running' ? 'positive' : status === 'failed' || status === 'submitted' ? 'warning' : ''}`}>
     <span class="dot" />{status}
   </span>
 }

@@ -2,7 +2,7 @@
 import hashlib
 import json
 from multiprocessing import AuthenticationError
-from multiprocessing.connection import Client, Listener
+from multiprocessing.connection import Client, Listener, answer_challenge, deliver_challenge
 import os
 from pathlib import Path
 import re
@@ -72,8 +72,15 @@ class Session:
                     or len(text) > 15000 or "\0" in text or len(self.runs) >= 1024):
                 raise ValueError("Invalid task or unavailable agent")
             # Pin the exact named target. No attachments, in-place flag, @all or action tokens.
-            result = self.service.chat({"project": self.project, "agent": key,
-                                        "prompt": f"@{key} {text}"})
+            previous = self.service._plan
+            try:
+                result = self.service.chat({"project": self.project, "agent": key,
+                                            "prompt": f"@{key} {text}"})
+            finally:
+                self.service._plan = previous
+            if result["kind"] == "plan":
+                return {"kind": "plan", "status": "approval-required",
+                        "text": "No run started. Send this task in Orchestrator to review the plan."}
             if result["kind"] != "runs":
                 raise ValueError("An isolated task could not be created")
             run, = result["runs"]
@@ -94,34 +101,58 @@ class Session:
         raise ValueError("Unknown or unauthorized MCP operation")
 
 
-def _serve(listener, session, post):
+def _serve(listener, session, post, key):
+    slots = threading.BoundedSemaphore(8)
+
+    def client(pipe):
+        deadline = threading.Timer(12, pipe.close)
+        deadline.daemon = True
+        try:
+            with pipe:
+                deadline.start()
+                deliver_challenge(pipe, key)
+                answer_challenge(pipe, key)
+                if not pipe.poll(10):
+                    return
+                payload = json.loads(pipe.recv_bytes(LIMIT))
+                deadline.cancel()
+                future = Future()
+
+                def dispatch():
+                    if not future.set_running_or_notify_cancel():
+                        return
+                    try:
+                        future.set_result({"result": session.call(*payload)})
+                    except Exception:
+                        future.set_result({"error": "Task unavailable. Check project, permissions and run ID."})
+
+                post(dispatch)
+                try:
+                    response = future.result(timeout=115)
+                except TimeoutError:
+                    future.cancel()
+                    return
+                deadline = threading.Timer(5, pipe.close)
+                deadline.daemon = True
+                deadline.start()
+                pipe.send_bytes(json.dumps(response, ensure_ascii=False).encode())
+        except (AuthenticationError, EOFError, OSError, ValueError, RecursionError):
+            pass
+        finally:
+            deadline.cancel()
+            slots.release()
+
     with listener:
         while True:
-            try:
-                with listener.accept() as pipe:
-                    if not pipe.poll(10):
-                        continue
-                    payload = json.loads(pipe.recv_bytes(LIMIT))
-                    future = Future()
-
-                    def dispatch(data=payload, reply=future):
-                        if not reply.set_running_or_notify_cancel():
-                            return
-                        try:
-                            reply.set_result({"result": session.call(*data)})
-                        except Exception:
-                            # Never return a traceback, file path, task text or Git error.
-                            reply.set_result({"error": "Task unavailable. Check project, permissions and run ID."})
-
-                    post(dispatch)
-                    try:
-                        response = future.result(timeout=115)
-                    except TimeoutError:
-                        future.cancel()
-                        continue
-                    pipe.send_bytes(json.dumps(response, ensure_ascii=False).encode())
-            except (AuthenticationError, EOFError, OSError, ValueError, RecursionError):
+            pipe = listener.accept()
+            if not slots.acquire(blocking=False):
+                pipe.close()
                 continue
+            try:
+                threading.Thread(target=client, args=(pipe,), daemon=True).start()
+            except RuntimeError:
+                slots.release()
+                pipe.close()
 
 
 def start(service, post, token, project, allow):
@@ -129,9 +160,10 @@ def start(service, post, token, project, allow):
     try:
         options = connection(token)
         session = Session(service, project, allow)
+        key = options.pop("authkey")
         listener = Listener(**options)
     except (ValueError, OSError, RuntimeError):
         return False
-    threading.Thread(target=_serve, args=(listener, session, post), name="mcp-pipe", daemon=True).start()
+    threading.Thread(target=_serve, args=(listener, session, post, key), name="mcp-pipe", daemon=True).start()
     service.emit("mcp.ready", {"active": True})
     return True

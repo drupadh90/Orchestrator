@@ -20,7 +20,7 @@
   ],
   "source": "https://lmstudio.ai/docs/developer/openai-compat",
   "checked": "2026-12-28",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Chat only. Use the compatible local provider with http://127.0.0.1:1234/v1 | model. Verify the deployed base URL. Loopback verified request path, payload, authentication behavior and reply parsing. Live deployment unverified.",
   "preset": true,
   "provider": "compatible-local",

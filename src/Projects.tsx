@@ -6,11 +6,12 @@ export function Projects({ projects, selected, choose, add, refresh, busy }: {
   projects: Project[], selected?: Project, choose: (path: string) => void, add: () => void,
   refresh: () => void, busy: boolean
 }) {
+  const wait = busy ? 'Wait for the project list to finish updating' : undefined
   return (
     <div class="page">
       <Heading title="Projects" detail="Choose a folder for your next task.">
-        <button class="button" onClick={refresh} disabled={busy}><RefreshCw size={15} /> Refresh</button>
-        <button class="button primary" onClick={add} disabled={busy}><FolderPlus size={15} /> Add project</button>
+        <button class="button" onClick={refresh} disabled={busy} title={wait}><RefreshCw size={15} /> Refresh</button>
+        <button class="button primary" onClick={add} disabled={busy} title={wait}><FolderPlus size={15} /> Add project</button>
       </Heading>
       {!projects.length && <p class="panel p-5">Start with a Git repository to keep each agent’s changes on a separate branch.</p>}
       {projects.map(project => (
@@ -22,7 +23,7 @@ export function Projects({ projects, selected, choose, add, refresh, busy }: {
               <code class="file-path">{project.path}</code>
             </div>
             {selected?.path === project.path && <span class="status positive"><span class="dot" />Selected</span>}
-            <button class="button" disabled={busy} onClick={() => choose(project.path)}>
+            <button class="button" disabled={busy} title={wait} onClick={() => choose(project.path)}>
               {selected?.path === project.path ? 'Open chat' : 'Switch project'}
             </button>
           </div>

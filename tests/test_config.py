@@ -65,7 +65,7 @@ def test_no_link_targets(worker, tmp_path, monkeypatch):
 
 
 def test_roundtrip_safe_metadata_only(worker, tmp_path):
-    worker.save_agent({"name": "Helper", "template": "bot {prompt}", "env": {"DEBUG": "omit-me"}})
+    worker.save_agent({"name": "Helper", "template": "bot {prompt}", "env": {"CI": "omit-me"}})
     worker.save_model({"name": "Model", "provider": "openai", "model": "demo"})
     worker.put("connected", {"model": True, "helper": True})
     worker.put("projects", ["private-path"])

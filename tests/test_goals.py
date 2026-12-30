@@ -30,6 +30,8 @@ def goal(tmp_path, monkeypatch):
     svc = Service(tmp_path / "app", lambda name, data: events.append((name, data)))
     path = svc.project_add(str(project))["path"]
     svc.put("connected", {"codex": True, "claude": True})
+    catalog = svc.catalog
+    monkeypatch.setattr(svc, "catalog", lambda: [dict(a, editVerified=a["id"] in ("codex", "claude")) for a in catalog()])
     # The fake follows the approved agent command contract and produces
     # distinctly wrong bytes, then the expected content on a chosen attempt.
     fake = tmp_path / "worker.py"
@@ -38,7 +40,7 @@ def goal(tmp_path, monkeypatch):
         "import os, sys\n"
         "Path('hello.txt').write_bytes(os.environ['FIXTURE_RESULT'].encode('utf-8'))\n"
         "print('The agent claims success.')\n")
-    monkeypatch.setattr(agents, "argv", lambda template, prompt, *args: [sys.executable, str(fake), prompt])
+    monkeypatch.setattr(agents, "argv", lambda template, prompt, *args: [sys.executable, str(fake), *(["-p"] if template.startswith("claude ") else []), prompt])
 
     class Session:
         def start(self, task=TASK, workers=("codex",), parallel=False, **settings):
@@ -325,9 +327,9 @@ def test_criteria_and_worker_choice(tmp_path):
     assert criteria_for("fix it", tmp_path) == []
     assert criteria_for("run tests", tmp_path) == []
     assert criteria_for("implement a fix and run cargo test", tmp_path) == ["tracked changes", "test: cargo test"]
-    local = {"id": "local", "connected": True, "auth": "none", "capabilities": ["edit-files"]}
+    local = {"id": "local", "editVerified": True, "connected": True, "auth": "none", "capabilities": ["edit-files"]}
     chat = dict(local, id="chat", capabilities=["chat"])
-    codex = agents.entry(agents.BUILTINS["codex"]) | {"connected": True}
+    codex = agents.entry(agents.BUILTINS["codex"]) | {"connected": True, "editVerified": True}
     assert choose_worker("rename logo.png", [chat, codex, local]) == "local"
     assert choose_worker("debug a race", [chat, codex, local]) == "codex"
     assert choose_worker("debug a race", [chat]) is None

@@ -59,7 +59,7 @@ def test_bot_single_turn_queue_and_report(tmp_path, wire, provider, label, endpo
         svc.call("credential.reply", {"request": run["id"], "key": token})
         inbox.get(timeout=5)()
         result = svc.get_report(run["id"])
-        assert result["status"] == "succeeded", result
+        assert result["status"] == ("submitted" if grok and not run["test"] else "succeeded"), result
         return result["summary"]
 
     if grok:

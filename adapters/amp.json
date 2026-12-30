@@ -30,6 +30,6 @@
   ],
   "source": "https://ampcode.com/docs/cli/execute-mode",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Execute mode exits with an error if a tool needs approval. The CLI guide recommends WSL on Windows. A WSL-only install is not a native Windows executable."
 }

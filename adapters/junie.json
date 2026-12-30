@@ -26,6 +26,6 @@
   ],
   "source": "https://junie.jetbrains.com/docs/parameters.html",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Requires a configured Junie CLI. Non-interactive tasks can execute terminal tools. Only use trusted repositories."
 }

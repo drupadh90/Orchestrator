@@ -1,5 +1,6 @@
 """SQLite-backed application state. Only the worker opens this database."""
 import json
+from contextlib import contextmanager
 import sqlite3
 from pathlib import Path
 
@@ -10,7 +11,8 @@ from engine.runs import Runs
 from engine.chat import Chat
 from engine.reports import Reports
 from engine.models import Models
-from engine.config import Config, data_root
+from engine.config import Config, data_root, scrub
+from concurrent.futures import Future
 
 
 class Service(Brain, Goals, Discovery, Runs, Chat, Reports, Models, Config):
@@ -19,26 +21,78 @@ class Service(Brain, Goals, Discovery, Runs, Chat, Reports, Models, Config):
         self.post = post
         self.home = root.resolve()
         self.home.mkdir(parents=True, exist_ok=True)
-        self.open_root(data_root(self.home))
+        self.warning = ""
+        self.open_root(data_root(self.home, self.warn))
 
-    def open_root(self, root: Path):
-        if hasattr(self, "db"):
-            self.local.close()
-            self.db.close()
-        self.root = root
-        self.init_models()
+    def warn(self, text):
+        if text not in self.warning:
+            self.warning = (self.warning + " " + text).strip()
+
+    def schema(self, sql):
+        # executescript implicitly commits a pending SQLite transaction.
+        for statement in sql.split(";"):
+            if statement.strip():
+                self.db.execute(statement)
+
+    @contextmanager
+    def atomic(self):
+        outer = not self.db.in_transaction
+        if outer:
+            self.db.execute("BEGIN IMMEDIATE")
+        try:
+            yield
+            if outer:
+                self.db.commit()
+        except BaseException:
+            if outer:
+                self.db.rollback()
+            raise
+
+    def open_root(self, root: Path, pending=None, pointer=None):
+        previous = vars(self).copy()
         root.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(root / "workspace.sqlite3", isolation_level=None)
-        self.db.row_factory = sqlite3.Row
-        self.db.executescript("""
-            PRAGMA foreign_keys = ON;
-            CREATE TABLE IF NOT EXISTS prefs(key TEXT PRIMARY KEY,value TEXT NOT NULL);
-        """)
-        self.load_adapters()
-        self.init_runs()
-        self.init_chat()
-        self.init_reports()
-        self.init_brain()
+        database = root / "workspace.sqlite3"
+        fresh = not database.exists()
+        original = pointer.read_bytes() if pointer and pointer.exists() else None
+        replaced = False
+        db = sqlite3.connect(database, isolation_level=None, timeout=5)
+        try:
+            self.db, self.root, self.warning = db, root, ""
+            self.init_models()
+            db.row_factory = sqlite3.Row
+            db.execute("PRAGMA busy_timeout=5000")
+            db.execute("PRAGMA foreign_keys=ON")
+            db.execute("PRAGMA journal_mode=WAL")
+            with self.atomic():
+                db.execute("CREATE TABLE IF NOT EXISTS prefs(key TEXT PRIMARY KEY,value TEXT NOT NULL)")
+                self.load_adapters()
+                self.init_runs()
+                self.init_chat()
+                self.init_reports()
+                self.init_brain()
+                self.put("workspaceFormat", 1)
+                if pending:
+                    self.settings()
+                    pending.replace(pointer)
+                    replaced = True
+        except Exception:
+            db.close()
+            vars(self).clear()
+            vars(self).update(previous)
+            if fresh:
+                database.unlink(missing_ok=True)
+            if replaced:
+                if original is None:
+                    pointer.unlink(missing_ok=True)
+                else:
+                    pending.write_bytes(original)
+                    pending.replace(pointer)
+            raise
+        if previous.get("warning") and not pending:
+            self.warn(previous["warning"])
+        if "db" in previous:
+            previous["local"].close()
+            previous["db"].close()
 
     def get(self, key, fallback=None):
         row = self.db.execute("SELECT value FROM prefs WHERE key=?", (key,)).fetchone()
@@ -107,13 +161,18 @@ class Service(Brain, Goals, Discovery, Runs, Chat, Reports, Models, Config):
             return True
         if method == "bootstrap":
             self.discover(params.get("rescan"))
-            return dict(settings=self.settings(), agents=self.catalog(), brain=self.local.status(),
+            today = self.db.execute("""SELECT count(*) FROM runs WHERE id NOT IN invalid_runs
+                AND json_extract(data,'$.test')=0 AND date(json_extract(data,'$.started'),'unixepoch','localtime')
+                =date('now','localtime')""").fetchone()[0]
+            return dict(today=today, warning=self.warning, settings=self.settings(), agents=scrub(self.catalog()), brain=self.local.status(),
                         projects=self.projects(params.get("rescan")), messages=self.messages(),
-                        runs=self.list_runs(), reports=self.inbox())
+                        runs=scrub(self.list_runs()), reports=self.inbox())
         if method in ("agent.plan", "agent.install"):
             return self.installation(method, params)
         if method == "goal.control":
             return self.goal_control(params)
+        if method == "reports.page":
+            return self.history(params, reports_only=True)
         if method == "history":
             return self.history(params)
         if method == "reports.summary":
@@ -121,17 +180,42 @@ class Service(Brain, Goals, Discovery, Runs, Chat, Reports, Models, Config):
         if method == "credential.reply":
             return self.authorize(params)
         if method == "agent.save" and params.get("type") == "api":
-            return self.save_model(params)
+            return scrub(self.save_model(params))
         if method == "report.diff":
             return self.diff(params["id"])
         if method == "report.action":
             return self.action(params)
+        if method == "voice.control":
+            from engine.voice import voice_control
+            return voice_control(self, params)
+        if method == "chat.cancel":
+            pending = self.pending_chat.pop(params.get("session"), None)
+            if pending is None or pending.done():
+                return False
+            item = self.forget_request(getattr(pending, "request", ""))
+            if getattr(pending, "is_planner", False):
+                self.planning = False
+            pending.set_exception(ValueError("Chat request cancelled"))
+            if item:
+                item[3].set()
+            elif hasattr(pending, "cli_cancel"):
+                pending.cli_cancel.set()
+            elif getattr(pending, "is_planner", False):
+                self.local.unload()
+            return True
         if method == "chat":
-            return self.chat(params)
+            session = params.get("session")
+            if session and session in self.pending_chat:
+                return self.pending_chat[session]
+            result = self.chat(params)
+            if session and isinstance(result, Future):
+                self.pending_chat[session] = result
+                result.add_done_callback(lambda _: self.pending_chat.pop(session, None))
+            return result
         if method == "project.add":
             return self.project_add(params["path"])
         if method in ("agent.save", "agent.test", "run.log", "run.stop", "pty.exit"):
-            return self.control(method, params)
+            return scrub(self.control(method, params))
         if method == "settings.save":
             result = self.save(params)
             if self.list_runs(active=True):

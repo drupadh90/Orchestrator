@@ -30,6 +30,6 @@
   ],
   "source": "https://docs.qoder.com/cli/run-in-scripts",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Unapproved operations are denied in plain headless mode. The npm package remains available for compatibility."
 }

@@ -26,7 +26,7 @@ _CONTENT = re.compile(
     r"(?:(?:exactly|only|the|exact|ASCII|UTF-8|bytes?|text|contents?|string)\s+)*"
     r"(?P<value>.+)", re.I)
 _BLOCKED = re.compile(
-    r"(?i)\b(?:approval (?:required|needed|denied|requested)|requires? (?:your )?(?:approval|permission)|"
+    r"(?im)^\s*(?:(?:error|fatal|warning|terminal excerpt)[:!]\s*)?(?:approval (?:required|needed|denied|requested)|requires? (?:your )?(?:approval|permission)|"
     r"permission denied|read-only sandbox|please (?:log|sign) in|not (?:authenticated|logged in)|"
     r"login required|missing api key|enter (?:your )?(?:password|api key)|"
     r"insufficient (?:funds|quota|credits)|billing (?:limit|error)|"

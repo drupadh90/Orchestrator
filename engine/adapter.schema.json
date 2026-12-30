@@ -176,7 +176,7 @@
     "status": {
       "enum": [
         "tested-live",
-        "tested-fake",
+        "fixture-tested",
         "untested",
         "unsupported"
       ]

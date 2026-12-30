@@ -18,7 +18,7 @@
   ],
   "source": "https://agentclientprotocol.com/protocol/initialization",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Drop in an ACP stdio command. Permissions are declined, not granted automatically.",
   "preset": true,
   "provider": "acp"

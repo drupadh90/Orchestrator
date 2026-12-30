@@ -2,8 +2,7 @@
   "id": "muse",
   "name": "Muse Code",
   "aliases": [
-    "muse-code",
-    "meta-muse"
+    "muse-code"
   ],
   "kind": "cli",
   "detect": "muse",
@@ -26,6 +25,6 @@
   ],
   "source": "https://dev.meta.ai/docs/muse-code",
   "checked": "2026-12-27",
-  "status": "tested-fake",
-  "notes": "Meta’s terminal agent. Complete interactive sign-in and check workspace trust before scripting. The Windows sandbox can require setup."
+  "status": "fixture-tested",
+  "notes": "Meta’s terminal agent. Complete interactive sign-in and check workspace trust before scripting. The Windows sandbox can require setup. Separate from the Muse personal assistant."
 }

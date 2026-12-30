@@ -32,12 +32,21 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(json.dumps({"data": [{"id": arg("--alias")}]}).encode())
 
     def do_POST(self):
-        assert self.path == "/v1/chat/completions"
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path in ("/apply-template", "/tokenize"):
+            self.reply("application/json")
+            result = ({"prompt": " ".join(m["content"] for m in body["messages"])}
+                      if self.path == "/apply-template" else {"tokens": [0] * len(body["content"].encode())})
+            self.wfile.write(json.dumps(result).encode())
+            return
+        assert self.path == "/v1/chat/completions"
         assert body["stream"] and body["response_format"]["schema"]["oneOf"]
         assert body["model"] == arg("--alias")
         self.reply("text/event-stream")
         prompt = body["messages"][-1]["content"]
+        if prompt == "crash":
+            print("fixture: failed to allocate tensors", file=sys.stderr, flush=True)
+            os._exit(17)
         for fragment in ('{"action":', '"check_status"}'):
             data = {"choices": [{"delta": {"content": fragment}}]}
             self.wfile.write(b"data: " + json.dumps(data).encode() + b"\n\n")

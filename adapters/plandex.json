@@ -20,6 +20,6 @@
   ],
   "source": "https://github.com/plandex-ai/plandex/blob/main/docs/docs/cli-reference.md",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Chat-only. Requires an existing plan, server and credentials. On Windows the vendor requires WSL. A native bridge must preserve the worktree directory."
 }

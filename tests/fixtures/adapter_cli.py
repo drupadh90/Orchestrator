@@ -6,6 +6,12 @@ import runpy
 import sys
 
 
+if "ORCH_FIXTURE_CASE" not in os.environ:
+    if sys.argv[1:] == ["--version"]:
+        print(os.environ["ORCH_FIXTURE_PRODUCT"] + " 1.2.3")
+    else:
+        print(os.environ["ORCH_FIXTURE_LOGIN"])
+    sys.exit(0)
 case = os.environ["ORCH_FIXTURE_CASE"]
 args = sys.argv[1:]
 Path("received.json").write_text(json.dumps(args), encoding="utf-8")

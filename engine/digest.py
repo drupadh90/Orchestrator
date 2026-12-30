@@ -133,6 +133,8 @@ def _group(rows):
         elif candidates:
             yield "No clear winner. The captured tests do not establish a passing candidate."
 
+    if any(row["status"] == "submitted" for row in rows):
+        yield "Submission received. Check the provider for completion before resubmitting."
     if candidates:
         if "failed" in signals:
             yield "Decision — investigate the reported failures before accepting changes."
@@ -142,7 +144,7 @@ def _group(rows):
             yield "Decision — compare the diffs and run the same checks before choosing a version."
         else:
             yield "Decision — inspect the diff and decide whether to keep the changes."
-    elif any(row["status"] != "succeeded" for row in rows):
+    elif any(row["status"] not in ("succeeded", "submitted") for row in rows):
         yield "Decision — inspect the incomplete runs and decide whether to retry."
     elif not files:
         yield "Review the responses. No file changes were recorded for comparison."

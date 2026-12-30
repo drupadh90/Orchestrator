@@ -18,7 +18,7 @@
   ],
   "source": "https://docs.mistral.ai/inference/conversations/chat-completion",
   "checked": "2026-12-28",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Chat only. Use the compatible provider with https://api.mistral.ai/v1 | model. Verify the deployed base URL. Loopback verified request path, payload, authentication behavior and reply parsing. Live deployment unverified.",
   "preset": true,
   "provider": "compatible",

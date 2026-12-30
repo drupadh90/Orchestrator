@@ -29,7 +29,7 @@ USER_JSONL = dict(
     template="fixture-jsonl --model {model} --project {cwd} --ask {prompt}", model="example",
     stream="jsonl", extract="json-field", field="answer.text", cancel="process-tree",
     capabilities=["chat", "reports"], source="https://example.invalid/fixture", checked="2026-12-27",
-    status="tested-fake", notes="Synthetic test fixture",
+    status="fixture-tested", notes="Synthetic test fixture",
 )
 
 
@@ -44,6 +44,14 @@ def adapter(request, tmp_path, monkeypatch):
     assert agents._probe(item)["status"] == "not installed"
 
     name = item["detect"]
+    # Production launches filter the environment. Opt the test peer into only
+    # these synchronization variables without weakening the real policy.
+    base_env = agents.cli_environment
+    monkeypatch.setenv("ORCH_FIXTURE_PRODUCT", name)
+    monkeypatch.setattr(agents, "cli_environment",
+                        lambda *a, **kw: base_env(*a, **kw) | {
+                            k: v for k, v in os.environ.items() if k.startswith("ORCH_FIXTURE_")})
+
     if os.name == "nt":
         # Probes get a harmless fixed reply. Reproduce the npm wrapper layout
         # with Python as the stand-in interpreter. Prompt data never enters cmd.
@@ -64,7 +72,7 @@ def adapter(request, tmp_path, monkeypatch):
     else:
         shim = bin_dir / name
         shim.write_text(
-            '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "fixture 1.2.3"; exit 0; fi\n'
+            '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "$ORCH_FIXTURE_PRODUCT 1.2.3"; exit 0; fi\n'
             'if [ -z "$ORCH_FIXTURE_CASE" ]; then echo "$ORCH_FIXTURE_LOGIN"; exit 0; fi\n'
             f'exec {shlex.quote(sys.executable)} -I {shlex.quote(str(FIXTURES / "adapter_cli.py"))} "$@"\n',
             encoding="utf-8",
@@ -79,7 +87,7 @@ def adapter(request, tmp_path, monkeypatch):
     row = agents._probe(item)
     assert row["status"] == "detected", row
     assert Path(row["path"]) == shim
-    assert row["version"] == ("fixture 1.2.3" if item["version"] else None)
+    assert row["version"] == (name + " 1.2.3" if item["version"] else None)
     monkeypatch.setattr(agents, "detect", lambda *args: [row])
     workspace = tmp_path / "isolated project"
     workspace.mkdir()
@@ -200,10 +208,11 @@ def test_offline_adapter_contract(adapter, tmp_path, monkeypatch):
         worker.call("bootstrap", {})
         inbox.get(timeout=10)()
         assert worker.agent(item["id"])["status"] == "detected"
-        assert worker.manifests[item["id"]] == item
+        assert worker.manifests[item["id"]] == (dict(item, status="untested") if item is USER_JSONL else item)
         if item["extract"] == "terminal-tail":
+            # End with an authenticated connection for the task round trips below.
             for reply, connected in (("Reading project\nOK\n", True), ("OK\nlogin required", False),
-                                     ("not OK", False)):
+                                     ("not OK", False), ("OK", True)):
                 if item.get("register"):
                     with pytest.raises(ValueError, match="Confirm registration"):
                         worker.call("agent.test", {"id": item["id"]})

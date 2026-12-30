@@ -32,11 +32,12 @@ def test_range():
 """
 
 
-def seed(base):
+def seed(base, *, working=False):
     repo = base / "Scorecard"
     repo.mkdir()
     projects.git(repo, "init", "-b", "main")
-    (repo / "bounds.py").write_text("def clamp(score):\n    return score\n", encoding="utf-8")
+    body = "min(100, max(0, score))" if working else "score"
+    (repo / "bounds.py").write_text(f"def clamp(score):\n    return {body}\n", encoding="utf-8")
     (repo / "test_bounds.py").write_text(TESTS, encoding="utf-8")
     (repo / ".gitignore").write_text(".pytest_cache/\n__pycache__/\n", encoding="utf-8")
     projects.git(repo, "add", ".")
@@ -58,7 +59,7 @@ def run_step(service, pending):
     if not pending:
         raise RuntimeError("No approved process ready. Check installation and sign-in.")
     spec = pending.popleft()
-    env = {k: v for k, v in os.environ.items() if not k.startswith("ORCHESTRATOR_MCP_")}
+    env = agents.cli_environment(tool=Path(spec["argv"][0]).stem.lower())
     with Path(spec["log"]).open("xb") as log:
         with subprocess.Popen(spec["argv"], cwd=spec["cwd"], env=env | spec["env"],
                               stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
@@ -87,7 +88,7 @@ def browser_view(browser, service):
             return version
         if command == "plugin:app|name":
             return app["productName"]
-        if command == "rpc" and arguments["method"] in {"bootstrap", "report.diff"}:
+        if command == "rpc" and arguments["method"] in {"bootstrap", "report.diff", "reports.page", "run.log"}:
             return service.call(arguments["method"], arguments.get("params", {}))
         raise ValueError("Read-only demo viewer")
 
@@ -105,10 +106,19 @@ def browser_view(browser, service):
     # Page reloads pick up real changes. No synthetic state or stats events.
     page.add_init_script("""
         let sequence = 0
+        const callbacks = new Map(), names = new Map()
+        window.refreshFromDisk = () => {
+          for (const [id,name] of names) if(name === 'changed') callbacks.get(id)?.({event:name,payload:{}})
+        }
         window.__TAURI_INTERNALS__ = {
-          transformCallback: () => ++sequence,
-          invoke: (cmd, params = {}) => cmd === 'plugin:event|listen'
-            ? Promise.resolve(params.handler) : window.readWorkspace(cmd, params)
+          transformCallback: cb => {callbacks.set(++sequence,cb);return sequence},
+          unregisterCallback: id => callbacks.delete(id),
+          invoke: async (cmd, params = {}) => {
+            if(cmd==='plugin:event|listen'){names.set(params.handler,params.event);return params.handler}
+            if(cmd==='plugin:event|unlisten'){names.delete(params.eventId);return}
+            if(cmd==='window_idle')return
+            return window.readWorkspace(cmd, params)
+          }
         }
         window.__TAURI_EVENT_PLUGIN_INTERNALS__ = {unregisterListener: () => {}}
     """)

@@ -6,37 +6,107 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from engine.agents import executable
+from engine.agents import cli_environment, executable
 
 
 class GitError(ValueError):
     """A Git failure must never mean permission to run in place."""
 
 
+# Per-invocation overrides, never changes the developer's Git configuration.
+# https://git-scm.com/docs/git-config#Documentation/git-config.txt-corehooksPath
+_OPTIONS = ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
+            "-c", "color.ui=false", "-c", "submodule.recurse=false",
+            "-c", "maintenance.auto=false", "-c", "gc.auto=0",
+            "-c", "log.showSignature=false", "-c", "commit.gpgSign=false")
+_METADATA = {"config", "init", "rev-parse"}
+
+
+def _terminate(proc):
+    """Stop only the process tree we just created, including Git helpers."""
+    if os.name == "nt":
+        taskkill = Path(os.environ["SystemRoot"]) / "System32" / "taskkill.exe"
+        try:
+            subprocess.run([str(taskkill), "/PID", str(proc.pid), "/T", "/F"],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           env=cli_environment(), creationflags=subprocess.CREATE_NO_WINDOW, timeout=5)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    else:
+        import signal
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    if proc.poll() is None:
+        proc.kill()
+    proc.wait()
+
+
+def _execute(command, path, env, out, err, timeout):
+    proc = subprocess.Popen(command, cwd=path, env=env, stdin=subprocess.DEVNULL,
+                            stdout=out, stderr=err, start_new_session=os.name != "nt",
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    try:
+        return proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        _terminate(proc)
+        # Do not put the command, its environment or its arguments in a diagnostic.
+        raise subprocess.TimeoutExpired("git", timeout) from None
+
+
+def _filters(command, path, env, timeout):
+    # Ask Git for effective names (including conditional includes) and never
+    # load filter commands. An empty process plus empty one-shot commands
+    # makes a driver pass data through without executing anything.
+    with tempfile.TemporaryFile() as out:
+        result = _execute([*command, "config", "--null", "--name-only", "--get-regexp",
+                           r"^filter\..*\.(clean|smudge|process|required)$"],
+                          path, env, out, subprocess.DEVNULL, timeout)
+        if result == 1:
+            return []
+        out.seek(0)
+        data = out.read(65537)
+    if result or len(data) > 65536:
+        raise GitError("Cannot check this repository's Git filters safely")
+    drivers = set()
+    for item in data.split(b"\0"):
+        if not item:
+            continue
+        driver = item[7:item.rfind(b".")]
+        if not re.fullmatch(rb"[A-Za-z0-9_.-]{1,100}", driver):
+            raise GitError("Unsupported Git filter name. Inspect this repository in Git.")
+        drivers.add(driver.decode("ascii"))
+    overrides = []
+    for name in sorted(drivers):
+        for option in ("clean=", "smudge=", "process=", "required=false"):
+            overrides.extend(("-c", f"filter.{name}.{option}"))
+    if sum(map(len, overrides)) > 16000:
+        raise GitError("Too many Git filters. Inspect this repository in Git.")
+    return overrides
+
+
 def git(path: Path, *args: str, limit=65536, timeout=30, exact=False, extra_env=None) -> str:
-    program = executable("git")
+    program = executable("git.exe" if os.name == "nt" else "git")
     if not program:
         raise GitError("Git was not found on PATH. Install Git and restart the app.")
-    env = os.environ.copy()
-    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
-                "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-                "GIT_CEILING_DIRECTORIES", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS"):
-        env.pop(key, None)
+    env = cli_environment()
     env.update(LC_ALL="C", GIT_TERMINAL_PROMPT="0", GIT_OPTIONAL_LOCKS="0",
-               GIT_NO_REPLACE_OBJECTS="1")
+               GIT_NO_REPLACE_OBJECTS="1", GIT_NO_LAZY_FETCH="1")
     if extra_env:
+        if extra_env.keys() - {"GIT_INDEX_FILE", "GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE"}:
+            raise GitError("Unsupported Git environment")
         env.update(extra_env)
+    command = [program, *_OPTIONS]
+    if args and args[0] not in _METADATA:
+        command.extend(_filters(command, path, env, min(timeout, 10)))
     # Keep a large repository's complete status listing out of worker memory.
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-        proc = subprocess.run(
-            [program, "-c", "color.ui=false", "-c", "core.fsmonitor=false", *args],
-            cwd=path, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=timeout,
-        )
-        if proc.returncode:
+        code = _execute([*command, *args], path, env, out, err, timeout)
+        if code:
             err.seek(0)
             detail = err.read(4096).decode("utf-8", "replace").strip()
-            raise GitError(detail or f"Git exited with code {proc.returncode}")
+            raise GitError(detail or f"Git exited with code {code}")
         out.seek(0)
         data = out.read(limit + int(exact))
         if exact:
@@ -131,5 +201,8 @@ def isolate(root: Path, run: dict) -> dict:
     parent.mkdir(parents=True, exist_ok=True)
     if os.path.lexists(cwd):
         raise GitError("The worktree directory already exists")
-    git(project, "worktree", "add", "-q", "-b", branch, "--", str(cwd), base, timeout=120)
+    # Discover worktree-specific filters in the new branch's context before
+    # populating its files. A single checkout in the parent would miss these.
+    git(project, "worktree", "add", "--no-checkout", "-q", "-b", branch, "--", str(cwd), base, timeout=120)
+    git(cwd, "read-tree", "-m", "-u", base, timeout=120)
     return dict(cwd=str(cwd), branch=branch, base=base, baseBranch=base_branch)

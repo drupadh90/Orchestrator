@@ -30,6 +30,6 @@
   ],
   "source": "https://opencode.ai/docs/cli/commands/",
   "checked": "2026-12-27",
-  "status": "tested-fake",
+  "status": "fixture-tested",
   "notes": "Use the official v2 package. Configure a provider in OpenCode first."
 }

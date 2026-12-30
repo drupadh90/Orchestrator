@@ -1,6 +1,6 @@
 [package]
 name = "orchestrator"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 license = "MIT"
 
@@ -15,9 +15,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 webview2-com = "=0.39.1"
 windows-core = "=0.62.2"
-portable-pty = "0.9"
+sha2 = "0.11"
 keyring = { version = "3", features = ["windows-native"] }
-windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Diagnostics_ToolHelp", "Win32_System_ProcessStatus", "Win32_System_Threading", "Win32_System_JobObjects"] }
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Diagnostics_ToolHelp", "Win32_System_ProcessStatus", "Win32_System_Threading", "Win32_System_JobObjects", "Win32_System_Console", "Win32_System_Pipes", "Win32_Networking_WinHttp"] }
 
 [profile.dev]
 debug = 0

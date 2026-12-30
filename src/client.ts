@@ -17,6 +17,10 @@ export type Agent = {
   path: string | null
   version: string | null
   url: string
+  editVerified?: boolean
+  managed?: boolean
+  verification?: string
+  limitations?: string
   capabilities?: string[]
   kind?: string
   fileProposal?: boolean
@@ -40,14 +44,14 @@ export type Run = {
   task: string
   agent: string
   project: string
-  goal?: { iteration: number, phase: string, reason: string, criteria: string[] }
+  goal?: { iteration: number, phase: string, reason: string, criteria: string[], choice?: { effort:string, model:string }, history?: {checks:string[]}[] }
   submissionOnly?: boolean
   disconnectOnly?: boolean
   cwd: string
   branch: string
   started: number | null
   finished: number | null
-  status: 'queued' | 'running' | 'succeeded' | 'stopped' | 'failed'
+  status: 'queued' | 'running' | 'succeeded' | 'submitted' | 'stopped' | 'failed'
   error: string
   test: boolean
 }
@@ -77,11 +81,12 @@ export type Settings = {
   maxIterations?: number
 }
 
-export type Download = {tier: string, total: number, received: number, error: string, done: boolean}
+export type Download = {id?: string, phase?: string, attempt?:number, detail?:string, revision?:number, tier: string, total: number, received: number, error: string, done: boolean}
 export type Brain = {
+  folder?:string, free?:number, runtimePartial?:number, error?:string, logPath?:string, verifying?:boolean, vcError?:string, revision?:number
   ramMiB: number, runtimeSize: number, runtime: boolean, recommended: string, model: string
   awake: boolean, usedMiB: number, generating: boolean, download?: Download | null
-  tiers: {id: string, name: string, size: number, ram: string, context: number, installed: boolean, partial: number}[]
+  tiers: {needed?: number, present?: boolean, id: string, name: string, size: number, ram: string, context: number, installed: boolean, partial: number}[]
 }
 
 export type Project = {
@@ -126,6 +131,8 @@ export function combinePaths(existing: string[], added: string[]) {
 }
 
 export type Workspace = {
+  today?: number
+  warning?: string
   brain: Brain
   agents: Agent[]
   settings: Settings
@@ -169,7 +176,13 @@ export type Stats = {
 }
 
 export function call<T>(method: string, params: Record<string, unknown> = {}) {
-  return invoke<T>('rpc', { method, params })
+  const requestId = crypto.randomUUID()
+  const request = () => invoke<T>('rpc', { method, params, requestId })
+  return request().catch(e => {
+    // Rejoin a still-pending request. Never retry on a worker disconnect.
+    if (message(e).startsWith('No reply to ')) return request()
+    throw e
+  }).finally(() => { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('rpc-done', {detail:requestId})) })
 }
 
 export function message(error: unknown): string {

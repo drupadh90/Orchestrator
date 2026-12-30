@@ -41,7 +41,18 @@ def _validate(value, rule, field="adapter"):
 
 
 def validate(item, user=False):
+    if user and isinstance(item, dict):
+        item["status"] = "untested"
     _validate(item, SCHEMA)
+    if not user:
+        from engine.cli_policy import POLICY
+        controls = [item["template"], item["version"], item.get("login", []),
+                    item["install"], item.get("register", "")]
+        if item["id"] in POLICY:
+            if POLICY[item["id"]] != controls:
+                raise ValueError("Unreviewed command, installer or probe in built-in adapter")
+        elif any(controls[1:]) or (item["template"] and not item.get("preset")):
+            raise ValueError("Unreviewed executable adapter")
     if "effort" in item and (user or item["id"] != "codex" or item["effort"] != "-c model_reasoning_effort={effort}"):
         raise ValueError("Only the verified Codex effort option is supported")
     if item["id"] == "all" or not item["name"].strip():
@@ -51,7 +62,10 @@ def validate(item, user=False):
             raise ValueError("User adapters must describe a runnable interface")
         return
     if user:
+        from engine import agents
         from engine.config import SENSITIVE
+        if item["id"] in agents.BUILTINS:
+            raise ValueError("Duplicate or reserved adapter id")
         if item["kind"] in ("api", "http") and not item.get("endpoint"):
             raise ValueError("An endpoint is required")
         if SENSITIVE.search(json.dumps(item, ensure_ascii=False)):
@@ -72,6 +86,9 @@ def validate(item, user=False):
             if (user or kind != "cli" or registration[0] != parts[0]
                     or registration.count("{cwd}") != 1 or "{model}" in registration):
                 raise ValueError("Only reviewed CLI profiles can register the run directory")
+        if "{model}" in parts:
+            from engine.agents import _model
+            _model(item.get("model"))
         if "{model}" in parts and not item.get("model"):
             raise ValueError("Supply model for {model}")
         if item["extract"] == "json-field" and not item.get("field"):
@@ -93,7 +110,12 @@ def builtins():
     # The freezer already validated these. Extract a single compact index
     # instead of opening a separate small file for every built-in at startup.
     if getattr(sys, "frozen", False):
-        return json.loads((BUNDLE / "adapters.json").read_bytes()), []
+        records = json.loads((BUNDLE / "adapters.json").read_bytes())
+        for key, item in records.items():
+            validate(item)
+            if item["id"] != key:
+                raise ValueError("Bundled adapter index does not match its contents")
+        return records, []
     return load(BUILTINS)
 
 

@@ -6,7 +6,9 @@ import uuid
 from concurrent.futures import Future
 
 from engine.runs import identifier
-from engine.config import SENSITIVE
+from engine.config import SENSITIVE, scrub
+
+PLANNER_SECONDS = 65
 
 
 class Cancellation(threading.Event):
@@ -34,6 +36,8 @@ class Cancellation(threading.Event):
 class Models:
     def init_models(self):
         self.requests = {}
+        self._awaiting_keys = set()
+        self._deadlines = {}
 
     def save_model(self, p):
         from engine import remote
@@ -48,6 +52,8 @@ class Models:
         if provider in remote.PROVIDERS:
             remote.parts(provider, model)
         key = p.get("id") or identifier(name)
+        if not p.get("id") and key in self.manifests:
+            key = identifier(key[:32] + "-profile")
         if p.get("id"):
             previous = self.agent(key)
             if previous.get("manifest"):
@@ -62,10 +68,11 @@ class Models:
             raise ValueError("Finish or stop the model's active runs before editing")
         record = dict(id=key, name=name, provider=provider, model=model, type="api",
                       path=None, error=None, url="", version=None, template="", status="configured", env={})
-        self.put("agents", self.get("agents", {}) | {key: record})
-        self.put("connected", self.get("connected", {}) | {key: False})
-        if self.settings()["conductor"] == key:
-            self.save({"conductor": ""})
+        with self.atomic():
+            self.put("agents", self.get("agents", {}) | {key: record})
+            self.put("connected", self.get("connected", {}) | {key: False})
+            if self.settings()["conductor"] == key:
+                self.save({"conductor": ""})
         self.emit("changed", {})
         return self.agent(key)
 
@@ -74,21 +81,54 @@ class Models:
         request = run_id or uuid.uuid4().hex
         if len(self.requests) >= 18:
             raise ValueError("Too many pending model requests")
+        if request in self.requests:
+            raise ValueError("Request already active")
         self.requests[request] = (agent, prompt, done, Cancellation())
+        self._awaiting_keys.add(request)
+        if self.post:
+            def expire():
+                item = self.requests.get(request)
+                if not item or item[2] is not done:
+                    return
+                try:
+                    item[3].set()
+                finally:
+                    self.resolve_model(request, "", "Provider or credential request timed out")
+            timer = threading.Timer(240 if run_id else PLANNER_SECONDS, lambda: self.post(expire))
+            timer.daemon = True
+            self._deadlines[request] = timer
+            timer.start()
         if agent["provider"] in remote.LOCAL | {"ollama"}:
             self.authorize({"request": request})
         else:
             self.emit("credential", {"request": request, "agent": agent.get("credentialId", agent["id"]), "provider": agent["provider"]})
 
+        return request
+
+    def forget_request(self, request):
+        self._awaiting_keys.discard(request)
+        timer = self._deadlines.pop(request, None)
+        if timer:
+            timer.cancel()
+        return self.requests.pop(request, None)
+
     def authorize(self, params):
         """A credential reply never passes through the webview, event log or SQLite."""
         from engine import remote
         request = params["request"]
+        key = params.pop("key", "")
+        # The engine thread owns the single-use claim. Protocol jobs never get one.
+        try:
+            self._awaiting_keys.remove(request)
+        except KeyError:
+            return
         pending = self.requests.get(request)
         if not pending:
             return
         agent, prompt, _, cancel = pending
-        key = params.pop("key", "")
+        if params.get("error"):
+            self.resolve_model(request, "", "Credential Manager: " + scrub(str(params["error"]))[:240])
+            return
         if agent["provider"] not in remote.LOCAL | {"ollama"} and not key:
             self.resolve_model(request, "", "No key available in Windows Credential Manager. Save the key in Agents.")
             return
@@ -117,10 +157,13 @@ class Models:
                 error = "The model request failed. Check the configured provider and network."
             self.post(lambda: self.resolve_model(request, output, error))
 
-        threading.Thread(target=execute, daemon=True, name="model").start()
+        try:
+            threading.Thread(target=execute, daemon=True, name="model").start()
+        except RuntimeError:
+            self.resolve_model(request, "", "Could not start provider worker")
 
     def resolve_model(self, request, output, error):
-        item = self.requests.pop(request, None)
+        item = self.forget_request(request)
         if item:
             item[2](output, error)
 
@@ -220,7 +263,7 @@ class Models:
         abort(cancel)
         if spec.get("kind") in ("acp", "mcp") and not spec.get("provider"):
             return  # stdio completion finalizes cancellation after process exit
-        self.requests.pop(run["id"])
+        self.forget_request(run["id"])
         self.finish(run, {"stopped": True})
         self.dispatch()
 
@@ -232,6 +275,8 @@ class Models:
             return future
 
         def complete(output, error):
+            if future.done():
+                return
             try:
                 if error:
                     future.set_result(fallback(error))
@@ -243,7 +288,7 @@ class Models:
                 future.set_exception(exc)
 
         try:
-            self.request_model(agent, prompt, complete)
+            future.request = self.request_model(agent, scrub(prompt), complete)
         except (OSError, ValueError, RuntimeError) as exc:
             complete("", str(exc))
         return future

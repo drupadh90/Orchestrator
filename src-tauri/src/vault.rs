@@ -44,7 +44,7 @@ fn valid_key(key: &str) -> Result<(), String> {
     // Windows generic credentials allow a 2,560-byte blob. keyring converts
     // passwords to UTF-16. Providers expect a single printable ASCII token.
     if key.is_empty() || key.len() > 1280 || !key.bytes().all(|b| b.is_ascii_graphic()) {
-        return Err("Enter a valid API key without spaces or line breaks.".into());
+        return Err("Use 1–1,280 printable ASCII characters without spaces. Windows credentials are limited to 2,560 UTF-16 bytes and provider headers require ASCII.".into());
     }
     Ok(())
 }
@@ -127,7 +127,7 @@ mod tests {
 
     #[test]
     fn rejects_invalid_secrets_without_echoing_them() {
-        for bad in ["", "token\nheader", "token token", "token\0"] {
+        for bad in ["", "token\nheader", "token token", "token\0", "tøkén"] {
             assert!(valid_key(bad).is_err());
         }
         let long = "x".repeat(1281);
