@@ -2,7 +2,19 @@
 
 This project follows semantic versioning. Changes are grouped by release.
 
-## 0.3.0 · Unreleased
+## 0.4.0 · Unreleased
+
+This version incorporates the unpublished 0.3.0 work.
+
+- Added a team building with floor plans, a 3D walkthrough, live task details and a 2D fallback. The [recorded demo](docs/demo.md) compares files created by two local commands.
+- Added on-demand Windows speech recognition, transcripts, spoken responses, mute and end-call controls. Voice tasks require review.
+- Grouped connections by coding agents, bots, API models and local models. Added managed Codex installation, API connection checks and explicit verification levels.
+- Added local model pause, resume, retry, checksum verification and runtime repair. All three tiers completed the [Windows download and routing trials](https://github.com/drupadh90/Orchestrator/actions/runs/52706462715).
+- Hardened CLI validation, credential handling and Git inspection. Truncated or sensitive diffs disable review actions.
+- Added planner deadlines, safeguards against duplicate work and cancellation of pending chat requests. Minimise keeps the window alive in the tray.
+- Added a GitHub version check in Settings. Updates remain manual.
+
+### Included from 0.3.0
 
 - Added local Qwen3 tiers and opt-in provider planning with structured actions, report citations and plan review. Downloads are separate from the installer.
 - Added isolated coding goals with explicit acceptance checks, bounded retries, progress, pause, stop and per-attempt evidence. Chat-only bots receive one request.

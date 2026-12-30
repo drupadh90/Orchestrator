@@ -1,8 +1,23 @@
+<!-- Draft for 0.4.0. Publish only after desktop acceptance. -->
+
 Orchestrator is a local Windows desktop app for running coding agents in isolated Git worktrees. Review reports and diffs side by side, then choose which changes to keep.
+
+## Changes in 0.4.0
+
+- Explore a live 3D cutaway of your teams, inspect tasks and open their logs. A 2D view is available in Settings.
+- Speak with installed Windows speech services. Transcripts use your selected planner. Review voice tasks before starting work.
+- Install a pinned, checksum-verified Codex package inside the app workspace. Inspect bot support and test model endpoints before saving.
+- Pause or resume verified local brain downloads, inspect runtime failures and repair the Windows runtime. Local models remain optional.
+- Review goal retries and delivery receipts, cancel pending chat and browse older reports. Stop and disconnect now require confirmation.
+- Check GitHub for updates from Settings. The app never silently installs a release.
 
 ## Planning and verification
 
 Start with rules only or choose a [local model](https://github.com/drupadh90/Orchestrator/blob/main/docs/brain.md) in Settings. Model downloads are separate. Review proposed tasks and project checks before running them. Hosted planners and agents can receive private data and incur charges. The [live results](https://github.com/drupadh90/Orchestrator/blob/main/docs/live-results.md) cover the Codex sandbox change and current bot limitations.
+
+All three model tiers passed the [Windows pause, resume and checksum trials](https://github.com/drupadh90/Orchestrator/actions/runs/52706462715). On 17 held-out routing requests, Low-end selected the expected action and agents 9 times, Balanced 11 and Performance 12. Use explicit agent names for important tasks.
+
+The [recorded comparison](https://github.com/drupadh90/Orchestrator/blob/main/docs/demo.md) shows two local inventory commands running the sample tests in separate worktrees and producing different diffs. It uses no provider accounts.
 
 ## Which file should I download?
 

@@ -2,7 +2,11 @@
 
 Run these PowerShell commands in the repository root. Use a Windows desktop session with WebView2, Git, Python 3.12, Node.js with npm, and a working Rust Windows toolchain. The packaging script also needs NSIS, which Tauri normally stages during an NSIS build.
 
-See [the current measurement report](verification-0.3.0.md) for observed results, [model evidence](brain.md) for routing scores and [live trials](live-results.md) for the difference between a receipt, a reply and a verified edit.
+See [the current measurement report](verification-0.4.0.md) for observed results, [model evidence](brain.md) for routing scores and [live trials](live-results.md) for the difference between a receipt, a reply and a verified edit.
+
+## Checks on hosted runners
+
+On the verification branch, the [desktop workflow](../.github/workflows/acceptance.yml) builds both packages, runs Python, frontend, Rust and portable app checks, then tests setup and removal in the runner’s temporary folder. The [interaction workflow](../.github/workflows/interaction.yml) runs a separate Windows speech test with a generated question and exercises the compiled client. [Model trials](../.github/workflows/brain-trials.yml) use fresh runner directories. The separate [provider trial](../.github/workflows/provider-trial.yml) uses a disposable Qwen 4B server on the hosted runner’s loopback interface to exercise the connection and reporting path. These workflows never publish a release. Their path filters allow a change to a browser test or a document without repeating multi-gigabyte model downloads.
 
 ## Local checks
 

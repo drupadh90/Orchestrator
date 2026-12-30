@@ -43,7 +43,7 @@ The client defaults to MCP `2025-11-25`. It accepts initialization replies for t
 
 Copy a bundled ACP adapter such as [Kimi](../adapters/kimi.json). Use a new ID and specify the documented stdio command in `template`. Keep `kind` set to `acp`. In a user manifest, leave `install` empty, omit `login`, and set `version` to an empty list or the documented executable with `--version`. Sign in using the CLI itself. Only install a manifest from a source you trust.
 
-The client uses ACP version 1. Each run starts a fresh session with the selected worktree as `cwd`, sends one text prompt and records streamed assistant text. Tool status updates appear in the log. Only `end_turn` with assistant text counts as a successful result. The desktop advertises no extra filesystem or terminal capabilities to the peer. Permission requests are declined. Stop sends `session/cancel` and closes the local process tree. Session resume is outside this one-turn adapter.
+The client uses ACP version 1. Each run starts a fresh session with the selected worktree as `cwd`, sends one text prompt and records streamed assistant text. Tool status updates appear in the log. Only `end_turn` with assistant text counts as a successful result. The desktop advertises no extra filesystem or terminal capabilities to the peer. Permission requests are declined and the client continues to await a final turn from the peer. Stop sends `session/cancel` and closes the local process tree. Session resume is outside this one-turn adapter.
 
 ## Optional local MCP server for Windows
 

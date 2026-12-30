@@ -14,9 +14,15 @@ To check the installed build, pass the path to its `orchestrator.exe` instead. P
 
 The runner checks setup and Escape, page navigation, connection dialogs, theme changes, history and report controls, a local project and report request, and the office controls. It creates the project through the native RPC so a Windows folder picker is unnecessary. The package-only check registers a small local Inventory utility in that workspace and launches it under ConPTY. This test uses the Python interpreter that runs the smoke script and does not require provider access. It checks that saved environment values stay hidden, in-place approval can be cancelled and retried, and the file size measured in a disposable directory reaches the agent drawer, read-only log, report and combined summary. When WebGL is available it records frames rendered during an eight-second walkthrough. It closes the scene, disconnects Playwright and waits for the worker to exit before reading desktop memory. It writes private screenshots and a JSON result when a capture directory is supplied.
 
+Where a WebView2 debugging port is unavailable, use the same command with `--uia`. That mode uses Windows UI Automation within the isolated app only. It covers navigation, theme changes, the floor controls and the walkthrough. It skips the CDP-specific Inventory utility and screenshots. The workflow only falls back for an unavailable debugging endpoint. A failed assertion still fails the job.
+
+The [interaction workflow](../.github/workflows/interaction.yml) runs `python scripts/headless.py --voice-ui`. The compiled app uses a temporary profile with no connected agents. The harness substitutes a generated WAV for the input device and null output for the speaker. Windows recognizes a status question. The test checks that chat displays the actual transcript and speaks the rules engine's response. It exercises mute, unmute and hang-up, and checks that no task started and the speech process exited.
+
 A run on a development PC only describes that PC. Separately verify actual provider login, installation, cancellation, microphone input and output, native file dialogs, and tray behavior on a clean Windows installation. The automation leaves the microphone closed and does not supply credentials or approve paid work.
 
 ## Process and repository safeguards
+
+The [Windows workflow](../.github/workflows/acceptance.yml) also installs Setup silently to a fresh folder on the runner, starts the installed application with the diagnostic flag, requires a real worker reply and verifies that the uninstaller removes the executables. The interactive SmartScreen and setup dialogs remain outside this test.
 
 The Windows tests use real console processes to check streamed output, exit status, and termination of a running grandchild. Two additional opt-in tests cover a live public GitHub version check and a disposable Windows Credential Manager entry.
 

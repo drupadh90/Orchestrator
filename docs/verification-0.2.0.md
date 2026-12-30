@@ -1,6 +1,6 @@
 # Historical verification for Orchestrator v0.2.0
 
-Measured on 27 December 2026. These results apply to the local x64 GNU build. The [release workflow](../.github/workflows/release.yml) builds with MSVC and generates its own checksums. The subsequent v0.2.0 release was published. See [the 0.3.0 report](verification-0.3.0.md) for the current local build.
+Measured on 27 December 2026. These results apply to the local x64 GNU build. The [release workflow](../.github/workflows/release.yml) builds with MSVC and generates its own checksums. The subsequent v0.2.0 release was published. See [the 0.4.0 report](verification-0.4.0.md) for the current verification branch.
 
 ## Environment
 

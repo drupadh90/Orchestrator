@@ -1,15 +1,31 @@
 # Windows live results
 
+## 0.4.0 verification branch
+
+On a [fresh Windows Server runner](https://github.com/drupadh90/Orchestrator/actions/runs/52811459365/job/163474009343), the managed installer verified the official Codex 0.178.0 archive and unpacked file tree, checked its executable version, then removed the managed files. The runner stopped before login. The managed edit attempt on a development PC exited with code 1 without producing the required file. No verified managed edit is claimed. The signed-in external CLI result below applies to an earlier build and a different installation.
+
+The [two local inventory commands](demo.md) each passed a connection check and a task in an isolated worktree. These are local tools. No paid API keys, hosted planners or live bot accounts were used for this comparison. See [the current test report](verification-0.4.0.md).
+
+### Compatible local model
+
+The [Windows provider trial](https://github.com/drupadh90/Orchestrator/actions/runs/52811459500/job/163474008655) at `b66002f` downloaded and verified Qwen3 4B and the CPU runtime on the hosted runner. It used a separate, keyless server bound to that runner's loopback interface. Model discovery, an unsaved test, profile confirmation and a fresh saved connection check all succeeded. Both probes required exactly `OK`. For task `bedd4e77b694`, the engine sent the model a question about the capital of France. The answer contained Paris, the individual report and combined summary both retained it, and the project stayed empty.
+
+An [earlier trial](https://github.com/drupadh90/Orchestrator/actions/runs/52810662513/job/163471277577) showed that the model copied the period from the preview prompt and replied `OK.`. The saved-profile probe received `OK`. Both probes now use the same unpunctuated instruction. Extra punctuation, lowercase replies and trailing login messages still fail the test.
+
+## Earlier external CLI and bot checks
+
 Checked 2026-12-28. This round covered the Codex sandbox regression and three named bots. See [the adapter catalog](agents.md) for the other agents and their existing verification levels.
 
 | Agent | Route | Live task | Result | Evidence | Fix applied |
 | --- | --- | --- | --- | --- | --- |
 | Codex | Signed-in `codex exec` in a disposable Git worktree | Write `Hello Orchestrator` to `hello.txt` without a newline | Pass · `tested-live` | CLI 0.178.0, report `c00919738dd0`, 25.61 s. Exactly 18 ASCII bytes and no other file changes. | Set the working directory explicitly and prefer the Windows MXC sandbox. |
-| ChatGPT Dots | Optional self-hosted MCP Events bridge | Question pending an eligible dot, plugin, subscription and bridge key | Blocked · `tested-fake` | No configured bridge or active subscription available. Signed challenge, subscription, event, tool reply and report exercised offline. | Added the bridge and authenticated HTTPS adapter. |
+| ChatGPT Dots | Optional self-hosted MCP Events bridge | Question pending an eligible dot, plugin, subscription and bridge key | Blocked · `fixture-tested` | No configured bridge or active subscription available. Signed challenge, subscription, event, tool reply and report exercised offline. | Added the bridge and authenticated HTTPS adapter. |
 | Claude Duet | No documented inbound route found | No task sent | Unsupported · `unsupported` | Anthropic documents user interaction and tools Duet can invoke. No verified way to submit a question to Duet and retrieve its answer programmatically. | Kept the entry visible and prevented accidental routing to Claude Code. |
-| Grok Bot | Routine webhook, submission only | Question pending a configured routine and key | Blocked · `tested-fake` | No configured webhook available. Offline HTTP 200 produced a receipt. The webhook exposes no reply or remote Stop. | Added a reviewed POST, a separately stored bearer key and a receipt-only report. |
+| Grok Bot | Routine webhook, submission only | Question pending a configured routine and key | Blocked · `fixture-tested` | No configured webhook available. Offline HTTP 200 produced a receipt. The webhook exposes no reply or remote Stop. | Added a reviewed POST, a separately stored bearer key and a receipt-only report. |
 
 Discovery found no configured bot connections or named local bot executables on the test machine. No GUI logins were automated. No real bot question, reply, report or cancellation was verified. Codex cancellation was not rechecked during the sandbox trial.
+
+The separate **Muse** assistant remains unsupported. The [public Muse description](https://about.fb.com/news/2026/12/muse-network-connect-your-muses-and-get-more-done-together/) documents connections between assistants. No verified inbound task and reply interface was available for this test. Muse Code has a separate CLI profile.
 
 ## Codex diagnosis and reproduction
 

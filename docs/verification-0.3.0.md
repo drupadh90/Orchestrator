@@ -1,6 +1,6 @@
 # Orchestrator 0.3.0 · Local Windows verification
 
-28–29 December 2026 · Baseline `0524ebb` (v0.2.0). All changes and unsigned builds are local. Nothing was pushed, tagged or published.
+28–29 December 2026 · Baseline `0524ebb` (v0.2.0). This report describes the local build tested at the time. The code later reached GitHub at `78343e0` without a release. See [0.4.0 verification](verification-0.4.0.md) for subsequent changes.
 
 ## Fixes and remaining limits
 

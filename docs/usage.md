@@ -6,7 +6,15 @@
 2. Choose **Add project** and select the root of a Git repository with at least one commit. **Projects** shows its branch, local changes and recent commits. Use **Refresh** after making changes outside the app.
 3. Open **Chat**, choose a connected agent and send a small request, such as `@codex explain the latest commit`. Press **Enter** to send or **Shift+Enter** to add a line. Open the run to read its output.
 
-**Ctrl+K** opens **Commands**. Search by page, project or active task, then use the arrow keys and Enter. **Esc** closes the palette. In an active run drawer, Esc stops local work. For a submission-only service or Dots bridge it disconnects the local wait. Check the provider for any task already received. With no dialog open, Esc can stop the only running task. If several are running, choose the one to stop in **Runs**.
+**Ctrl+K** opens **Commands**. Search by page, project or active task, then use the arrow keys and Enter. **Esc** closes the palette. Escape closes the current drawer without stopping work. To interrupt an active task, choose it in **Runs**, select **Stop** and confirm. **Disconnect** ends the local wait for a remote service. Check the provider for any work already submitted.
+
+## Team building and voice
+
+The building groups connected tools. Choose a floor for its plan and interior. Select a name to inspect a recent run or assign its display team. **Walkthrough** visits each floor. Settings includes a 2D fallback. A lit office indicates activity in this workspace. The app cannot observe external work after a remote task is submitted.
+
+With a project open and an empty draft, choose **Call Orchestrator** and read the microphone prompt. Speech recognition and synthesis use the installed Windows voices and recognizers. The call ends on inactivity or leaving chat. The transcript is handled like text and may be sent to your configured provider. Never dictate credentials. Use **Mute** or **End call** to stop recording. If speech is unavailable, type the same request.
+
+A cold speech start can take up to a minute. **End call** remains available while the Windows recognizer initializes. Windows reduced-motion preferences also apply to the 3D view. With reduced motion enabled, the tour switches floors without continuous camera movement.
 
 ## Directing tasks
 
