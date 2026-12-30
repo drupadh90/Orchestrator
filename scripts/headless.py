@@ -186,7 +186,7 @@ def exercise_speech(page, service, logs, speech):
             original[2](name, data)
 
     def wait_for(expected):
-        end = time.monotonic() + 30
+        end = time.monotonic() + (70 if expected == "listening" else 30)
         while time.monotonic() < end:
             while pending:
                 name, data = pending.popleft()
@@ -315,7 +315,7 @@ def run(browser, root, capture, voice_ui=False):
         if errors or any(agent["connected"] for agent in service.catalog()):
             raise RuntimeError(errors or "Unexpected connected agent")
         print(json.dumps({"clicks": len(result["controls"]), "webgl": result["webgl"],
-                          "controls": result["controls"]}, indent=2))
+                          "walkthrough": result.get("walkthrough"), "controls": result["controls"]}, indent=2))
     except Exception:
         if capture:
             page.screenshot(path=capture)

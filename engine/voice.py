@@ -157,8 +157,10 @@ class Speech:
         self.muted = False
         self.closed = False
         self.child, self.release = _spawn()
-        self.startup = threading.Timer(20, lambda: service.post(lambda: self._finish(
-            "Windows speech did not start. Check your microphone and installed language pack.")))
+        # Loading the dictation grammar on a fresh Windows profile can exceed
+        # 20 seconds. The call can still be ended while the recognizer starts.
+        self.ready = False
+        self.startup = threading.Timer(60, lambda: service.post(self._startup_timeout))
         self.startup.daemon = True
         service.voice_active = True
         service.speech = self
@@ -205,6 +207,11 @@ class Speech:
         finally:
             self.service.post(lambda: self._finish("Windows speech closed unexpectedly. Check audio and language settings."))
 
+    def _startup_timeout(self):
+        # Cancelling a timer cannot withdraw a callback already in the queue.
+        if not self.ready:
+            self._finish("Windows speech did not start. Check your microphone and installed language pack.")
+
     def _event(self, state, text):
         if self.closed:
             return
@@ -216,6 +223,7 @@ class Speech:
             if not self.muted and text.strip():
                 self.service.emit("voice.transcript", {"session": self.session, "text": scrub(text.strip()[:8000])})
         elif state in ("muted", "speaking", "listening"):
+            self.ready = True
             self.startup.cancel()
             self.service.emit("voice.state", {"session": self.session, "state": state})
         else:

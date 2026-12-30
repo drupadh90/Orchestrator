@@ -253,7 +253,7 @@ def building(page, button, click, shot):
         }""")
         if sample["frames"] is None:
             raise RuntimeError("Scene did not expose a frame count")
-        sample["fps"] = round(sample["frames"] / sample["seconds"], 1)
+        sample["fps"] = None if sample["reducedMotion"] else round(sample["frames"] / sample["seconds"], 1)
         details["walkthrough"] = sample
         rpc(page, "bootstrap", {})
         details["openReading"] = page.locator("footer").inner_text()
@@ -510,8 +510,10 @@ def native_buttons(proc, root, env):
     if len(samples) == 2 and elapsed:
         frames = int(samples[1][0]) - int(samples[0][0])
         seconds = int(elapsed[1]) / 1000
-        data["walkthrough"] = dict(quality=samples[1][1].strip(), frames=frames, seconds=seconds,
-                                   fps=round(frames / seconds, 1))
+        quality = samples[1][1].strip()
+        reduced = "reduced motion" in quality
+        data["walkthrough"] = dict(quality=quality.split(" · ")[0], frames=frames, seconds=seconds,
+                                   reducedMotion=reduced, fps=None if reduced else round(frames / seconds, 1))
     return data
 
 

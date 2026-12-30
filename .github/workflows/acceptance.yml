@@ -5,6 +5,7 @@ on:
   push:
     branches: ['verify/v0.4.0']
     paths:
+      - '.github/workflows/acceptance.yml'
       - 'engine/**'
       - 'adapters/**'
       - 'tests/**'
@@ -135,6 +136,28 @@ jobs:
                   raise SystemExit(attempt.returncode)
               print("::warning::WebView2 CDP unavailable. Testing the packaged app with Windows UI Automation.")
               subprocess.run([*check, "--uia"], check=True)
+
+      - name: Check per-user setup, installed app startup and removal on the runner
+        timeout-minutes: 5
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $target = Join-Path $env:RUNNER_TEMP "Orchestrator-$env:GITHUB_RUN_ID"
+          if (Test-Path -LiteralPath $target) { throw 'Expected a fresh installation directory.' }
+          $setup = (Get-Item -LiteralPath 'release/Orchestrator-Setup.exe').FullName
+          $process = Start-Process -FilePath $setup -ArgumentList "/S /NS /D=$target" -WindowStyle Hidden -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Setup returned $($process.ExitCode)." }
+          $app = Join-Path $target 'orchestrator.exe'
+          $uninstall = Join-Path $target 'uninstall.exe'
+          foreach ($file in @($app, $uninstall, (Join-Path $target 'engine.exe'))) {
+            if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Setup did not install $file" }
+          }
+          python scripts/smoke.py $app
+          $process = Start-Process -FilePath $uninstall -ArgumentList '/S' -WindowStyle Hidden -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Uninstall returned $($process.ExitCode)." }
+          foreach ($file in @($app, $uninstall, (Join-Path $target 'engine.exe'))) {
+            if (Test-Path -LiteralPath $file) { throw "Uninstall left $file" }
+          }
+          Write-Output 'Setup, installed WebView and removal passed.'
 
   managed-cli:
     name: Managed Codex download, verification and uninstall

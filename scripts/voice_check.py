@@ -77,7 +77,7 @@ def check():
     try:
         voice._SCRIPT = script
         send("start", confirmed=True)
-        wait_for("listening")
+        wait_for("listening", timeout=70)
         wait_for("heard")
         send("mute")
         wait_for("muted")

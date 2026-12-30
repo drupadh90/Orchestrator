@@ -93,3 +93,23 @@ def test_idle_or_device_error_releases_speech_child(call, state):
     assert ended.is_set() and not service.voice_active
     with pytest.raises(ValueError, match="Start"):
         send("speak", text="stale")
+
+
+def test_queued_timeout_after_listening_cannot_end_an_active_call(call):
+    service, send, events, _, ended = call
+    send("start", confirmed=True)
+    session = service.speech
+    session._event("listening", "")
+    session._startup_timeout()
+    assert service.voice_active and not ended.is_set()
+    assert [e["state"] for _, e in events] == ["listening"]
+
+
+def test_failed_start_releases_speech_and_ignores_late_events(call):
+    service, send, events, _, ended = call
+    send("start", confirmed=True)
+    session = service.speech
+    session._startup_timeout()
+    session._event("listening", "")
+    assert not service.voice_active and ended.is_set()
+    assert [e["state"] for _, e in events] == ["error"]

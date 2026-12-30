@@ -29,11 +29,23 @@ const wood=0xa87047, ink=0x27313a, stone=0xc1b5a5, brass=0xbb8751, oak=0xdbab74,
 const accent=[0x66cbbb,0x61bedc,0x91a9e6,0xb196c1,0xe59567,0xd98585,0xe0ba6d]
 type Actor = {root:Group,arms:Group[],legs:Group[],seat:Seat,x:number,z:number,f:number,index:number}
 const styles=['Low','Balanced','Performance']
+export function officeQuality(setting:string,memory:number|undefined,cores:number,software=false){
+  if(setting!=='Auto')return Math.max(0,styles.indexOf(setting))
+  return (memory||8)<=4 || cores<=4 || software ? 0 : 1
+}
 export function createOffice(host:HTMLDivElement,initial:View,tags:(values:Tag[])=>void,pick:(f:number,id?:string)=>void):Office {
   const scene=new Scene(), camera=new OrthographicCamera(-10,10,10,-10,.1,220)
   const device=(navigator as Navigator & {deviceMemory?:number}).deviceMemory
-  let quality=initial.quality==='Auto' ? ((device||8)<=4 ? 0 : 1) : Math.max(0,styles.indexOf(initial.quality))
+  const cores=navigator.hardwareConcurrency||4
+  let quality=officeQuality(initial.quality,device,cores)
   const renderer=new WebGLRenderer({alpha:true,antialias:quality>0,powerPreference:'low-power'})
+  if(initial.quality==='Auto'&&quality){
+    const gl=renderer.getContext()
+    const info=gl.getExtension('WEBGL_debug_renderer_info')
+    // Use only a software-rendering flag. No renderer identifiers are stored.
+    const software=!!info&&/swiftshader|llvmpipe|basic render driver|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
+    quality=officeQuality(initial.quality,device,cores,software)
+  }
   const canvas=renderer.domElement
   canvas.setAttribute('role','img')
   host.append(canvas)
@@ -272,8 +284,11 @@ export function createOffice(host:HTMLDivElement,initial:View,tags:(values:Tag[]
     if(document.hidden||disposed||!width||!height)return
     const delta=now-last
     if(delta<1000/(quality===2?60:30)-1){schedule();return}
-    if(delta>65&&delta<270&&quality && !motion.matches) {
-      if(++slow>=28){quality--;slow=0;resize()}
+    // A continuous slow walkthrough can be slower than 270 ms per frame.
+    // Ignore pauses between separate animations, including hidden windows.
+    if(delta>65&&last>changed&&quality&&!motion.matches) {
+      slow+=delta>160?4:1
+      if(slow>=16){quality--;slow=0;resize()}
     }else slow=Math.max(0,slow-1)
     last=now
     const selected=view.floor, exterior=selected<0
@@ -359,7 +374,7 @@ export function createOffice(host:HTMLDivElement,initial:View,tags:(values:Tag[]
     renderer.render(scene,camera)
     if (++frames===1||now-lastStats>=900){
       canvas.dataset.frames=String(frames);canvas.dataset.quality=styles[quality];lastStats=now
-      canvas.setAttribute('aria-label','3D office · '+frames+' frames · '+styles[quality])
+      canvas.setAttribute('aria-label','3D office · '+frames+' frames · '+styles[quality]+(moving?'':' · reduced motion'))
     }
     first=false
     if(moving&&(packet.visible||progress<1||age<1800||view.tour||active||(!exterior&&actors.some(a=>a.f===selected&&!a.seat.working))))schedule()

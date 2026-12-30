@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { placeLabel } from './office'
+import { officeQuality, placeLabel } from './office'
 
 test('workers at adjacent desks keep separate clickable labels',()=>{
   const tags:{id:string,x:number,y:number}[]=[]
@@ -12,4 +12,12 @@ test('workers at adjacent desks keep separate clickable labels',()=>{
       expect(Math.abs(t.x-other.x)*10>=162 || Math.abs(t.y-other.y)*7>=42).toBe(true)
     }
   }
+})
+
+test('automatic office quality accounts for processor, memory and software rendering',()=>{
+  expect(officeQuality('Auto',8,4)).toBe(0)
+  expect(officeQuality('Auto',4,8)).toBe(0)
+  expect(officeQuality('Auto',8,8,true)).toBe(0)
+  expect(officeQuality('Auto',8,8)).toBe(1)
+  expect(officeQuality('Performance',4,4)).toBe(2)
 })
