@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 from engine import projects, routing, planning
-from engine.goals import choose_worker, criteria_for
+from engine.goals import choose_fallback, choose_worker, criteria_for
 
 
 class Chat:
@@ -226,7 +226,13 @@ class Chat:
             if checks:
                 for key, approved in per_editor.items():
                     lines.append(f"Acceptance checks for @{key}\n" + "\n".join(approved))
-                lines.append(f"Up to {settings['maxIterations']} iterations per coding agent, "
+                fallback = None if external else choose_fallback(text, available, tasks)
+                if fallback:
+                    plan["fallback"] = fallback
+                    bindings[fallback] = available[fallback]
+                    lines.append(f"After two failures, @{fallback} may continue in the same checkout with "
+                                 "the same task and references. This may use credits.")
+                lines.append(f"Up to {settings['maxIterations']} iterations per goal including retries, "
                              f"{settings['maxPaidRuns']} paid attempts in total, {settings['maxGoalMinutes']} minutes.")
                 if any(c.startswith(("test:", "build:")) for c in checks):
                     lines.append("Approve only trusted projects. The listed checks run project code on this computer.")
@@ -266,7 +272,8 @@ class Chat:
                     run["approvedRegistration"] = agent["register"]
                 run["inPlace"] = not bool(plan["base"])
                 if plan["checks"].get(key):
-                    self.attach_goal(run, plan["checks"][key], parallel)
+                    self.attach_goal(run, plan["checks"][key], parallel,
+                                     fallback=plan["bindings"].get(plan.get("fallback")))
                 if len(plan["tasks"]) > 1 and not parallel:
                     run["serialGroup"] = True
                 self.store(run)

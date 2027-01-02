@@ -1,8 +1,8 @@
 # Orchestrator 0.4.0 verification
 
-**Unreleased.** The [verification branch](https://github.com/drupadh90/Orchestrator/tree/verify/v0.4.0) started at `78343e0`. [Application changes](https://github.com/drupadh90/Orchestrator/commit/0610e4bbf05c9c7fb8f9bbfb6d12a5b5c26bda15) include the Python worker, Rust shell, interface and the 70-profile adapter catalog. The [follow-up build](https://github.com/drupadh90/Orchestrator/commit/34ea30caec70f85b792f5420775f1a9318543462) adjusts speech startup and graphics quality. The [connection fix](https://github.com/drupadh90/Orchestrator/commit/b66002fbcebfa12a21778bc6292c98412c1e2baf) aligns saved and unsaved model probes. Its [desktop run](https://github.com/drupadh90/Orchestrator/actions/runs/52811459365) uses Windows Server 2025 and Ubuntu. The branch workflow has read-only repository permissions and cannot publish binaries.
+The [verification branch](https://github.com/drupadh90/Orchestrator/tree/verify/v0.4.0) started at `78343e0`. [Application changes](https://github.com/drupadh90/Orchestrator/commit/0610e4bbf05c9c7fb8f9bbfb6d12a5b5c26bda15) include the Python worker, Rust shell, interface and the 70-profile adapter catalog. The [follow-up build](https://github.com/drupadh90/Orchestrator/commit/34ea30caec70f85b792f5420775f1a9318543462) adjusts speech startup and graphics quality. The [connection fix](https://github.com/drupadh90/Orchestrator/commit/b66002fbcebfa12a21778bc6292c98412c1e2baf) aligns saved and unsaved model probes. Its [desktop run](https://github.com/drupadh90/Orchestrator/actions/runs/52811459365) uses Windows Server 2025 and Ubuntu. The branch workflow has read-only repository permissions and cannot publish binaries.
 
-## Evidence
+## Earlier verification runs
 
 | Check | Result | Scope |
 | --- | --- | --- |
@@ -66,4 +66,4 @@ The [recording](demo.gif) shows the compiled interface with a real local workspa
 - The app-managed package currently covers Windows x64 Codex. Other agents use existing CLIs, reviewed external installation steps or provider credentials. No hosted planner accuracy, paid API access, real Grok Bot webhook or ChatGPT Dots bridge was verified. Claude Duet and Muse lack verified inbound routes. See [live results](live-results.md).
 - Physical microphone permission, recording, audible playback, tray restoration and native file pickers still need an interactive desktop trial. A hosted Windows Server runner does not represent a fresh consumer Windows 10 or 11 install.
 - Click counts include repeated controls and navigation. They cannot establish exhaustive coverage of account-dependent, destructive and hardware-dependent controls. See [native test scope](native-tests.md).
-- Release updates use an explicit GitHub version check. Packages are unsigned. The verification builds and hashes are temporary runner outputs. No release was tagged or published.
+- Release updates use an explicit GitHub version check. Packages are unsigned. The verification builds and hashes are temporary runner outputs. The [release workflow](https://github.com/drupadh90/Orchestrator/actions/workflows/release.yml) builds both packages again from the tag and publishes their checksums.

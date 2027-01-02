@@ -9,7 +9,7 @@ import './connect.css'
 
 type ManagedPlan = { token: string, publisher: string, version: string, url: string, sha256: string, executable: string, bytes: number }
 type Action = 'install' | 'login' | 'verify' | 'update' | 'repair' | 'uninstall'
-const actions = { install: 'Connect', login: 'Sign in', verify: 'Verify', update: 'Update', repair: 'Repair', uninstall: 'Uninstall' }
+const actions = { install: 'Connect', login: 'Sign in', verify: 'Verify', update: 'Reinstall pinned version', repair: 'Repair', uninstall: 'Uninstall' }
 const bots = [
   { name: 'Grok Bot', provider: 'grok-bot', guide: 'https://docs.grok.com/grok-bot/routine-triggers',
     detail: 'Send a routine webhook. A receipt confirms submission only. Check Bot chat for results.' },
@@ -21,6 +21,7 @@ const bots = [
     detail: 'Muse Network connects personal assistants. No verified external task API. Muse Code is a separate CLI.' }
 ] as const
 
+const dotsStatus = 'subscription checked — reply unverified'
 const isLocal = (a: Agent) => a.provider === 'ollama' || a.provider?.endsWith('-local')
 
 export function Agents({ agents, runs, show, edit, scanning, scan, addProject, chat, hasProject, onSettings }: {
@@ -84,6 +85,7 @@ export function Agents({ agents, runs, show, edit, scanning, scan, addProject, c
     const check = ['install', 'login', 'verify'].includes(action)
     const prompt = [
       plan.publisher + ' Codex ' + plan.version, plan.executable,
+      action === 'update' ? 'Reinstall this pinned version. This does not check for a newer release.' : '',
       download ? 'Download ' + Math.ceil(plan.bytes / 1048576) + ' MiB from ' + plan.url + '\nSHA-256 ' + plan.sha256 +
         '\nThis installs the pinned CLI for this workspace without admin access or PATH changes.' : '',
       check ? 'Sign in with ChatGPT if prompted. A real coding task may use credits. It must write exactly “Hello Orchestrator” to hello.txt in a disposable Git repository.' : '',
@@ -95,7 +97,8 @@ export function Agents({ agents, runs, show, edit, scanning, scan, addProject, c
   })
 
   function row(agent: Agent) {
-    const status = agentStatus(agent)
+    const status = agent.connected && agent.provider === 'chatgpt-dots'
+      ? { label: dotsStatus, tone: 'warning' } : agentStatus(agent)
     const latest = runs.find(r => r.agent === agent.id && r.test && active(r))
     const missing = !agent.path && agent.type === 'cli' && agent.status !== 'scanning'
     const codex = agent.id === 'codex' && agent.type === 'cli'
@@ -181,9 +184,10 @@ export function Agents({ agents, runs, show, edit, scanning, scan, addProject, c
         const configured = models.find(a => a.provider === provider && a.connected) || models.find(a => a.provider === provider)
         return <article key={bot.name} class="panel">
           <div class="flex items-center gap-2"><Bot size={17} /><h3>{bot.name}</h3></div>
-          <span class={'status ' + (configured?.connected ? 'positive' : '')}>
-            {configured?.connected ? provider === 'grok-bot' ? 'Connected · submit only' : 'Connected · bridge' : configured ?
-              'Saved · untested' : !provider ? 'Unsupported' : provider === 'grok-bot' ? 'Webhook · submit only' : 'Bridge required'}
+          <span class={'status ' + (configured?.connected ? provider === 'chatgpt-dots' ? 'warning' : 'positive' : '')}>
+            {!provider ? 'Unsupported' : configured?.connected
+              ? provider === 'grok-bot' ? 'Connected · submit only' : dotsStatus
+              : configured ? 'Saved · untested' : 'Fixture-tested · live test pending'}
           </span>
           <p>{bot.detail}</p>
           <div class="flex gap-2 items-center">

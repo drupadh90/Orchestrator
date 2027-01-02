@@ -5,7 +5,7 @@
 <p align="center">Windows 10/11 x64 · Git · At least one coding-agent CLI or API key</p>
 <p align="center"><a href="https://github.com/drupadh90/Orchestrator/releases/latest/download/Orchestrator-Portable.exe">Download portable .exe</a> · <a href="https://github.com/drupadh90/Orchestrator/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a></p>
 
-**0.4.0 is under verification.** Downloads above point to the latest published release. See the [verification results](docs/verification-0.4.0.md) for the development build.
+See the [0.4.0 release notes](docs/release-notes.md) and [verification results](docs/verification-0.4.0.md) for test coverage and outstanding hands-on checks.
 
 **Install with PowerShell** · Review [install.ps1](install.ps1) before running this command. It checks the latest installer against the published SHA256 before opening setup.
 

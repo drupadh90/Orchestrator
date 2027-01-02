@@ -1,6 +1,7 @@
 """Persisted evidence, search and confirmation gates for worktree decisions."""
 import datetime as dt
 import json
+import math
 import subprocess
 
 from engine import digest, review
@@ -26,11 +27,32 @@ class Reports:
                         "DO UPDATE SET data=excluded.data,issued=''",
                         (report["id"], json.dumps(scrub(report), ensure_ascii=False)))
 
+    def _decode_report(self, key, raw):
+        try:
+            report = json.loads(raw)
+            fields = ("agent", "project", "task", "taskId", "status", "disposition", "stat", "tests", "summary")
+            if (isinstance(report, dict) and report.get("id") == key
+                    and all(isinstance(report.get(k), str) for k in fields)
+                    and isinstance(report.get("test"), bool)
+                    and isinstance(report.get("files"), list)
+                    and all(isinstance(path, str) for path in report["files"])
+                    and all(type(report.get(k)) in (int, float) and math.isfinite(report[k])
+                            for k in ("duration", "finished"))):
+                return scrub(report)
+        except (ValueError, TypeError, RecursionError, OverflowError):
+            pass
+        self.warn("Unreadable reports were skipped. The original records are still in the workspace.")
+        return None
+
     def get_report(self, key):
         row = self.db.execute("SELECT data FROM reports WHERE id=?", (key,)).fetchone()
         if not row:
             raise ValueError("This run has no finished report yet")
-        return scrub(json.loads(row[0]))
+        report = self._decode_report(key, row[0])
+        if report is None:
+            self.db.execute("UPDATE reports SET issued='' WHERE id=?", (key,))
+            raise ValueError("This report is unreadable. Review actions are disabled for this run.")
+        return report
 
     def record_report(self, run):
         report = {k: run[k] for k in ("id", "agent", "test", "project", "task", "taskId", "status", "finished")}
@@ -57,8 +79,9 @@ class Reports:
         self.set_report(report)
 
     def inbox(self):
-        return [scrub(json.loads(r[0])) for r in self.db.execute(
-            "SELECT data FROM reports WHERE id NOT IN invalid_runs AND json_valid(data) ORDER BY rowid DESC LIMIT 60")]
+        rows = self.db.execute(
+            "SELECT id, data FROM reports WHERE id NOT IN invalid_runs ORDER BY rowid DESC LIMIT 60")
+        return [report for key, raw in rows if (report := self._decode_report(key, raw))]
 
     def history(self, p, reports_only=False):
         if not isinstance(p.get("query", ""), str):
@@ -71,9 +94,9 @@ class Reports:
         if reports_only and filter_name not in ("Tasks", "Archive", "Tests"):
             raise ValueError("Invalid category")
         rows = self.db.execute("""
-            SELECT r.data, p.data FROM runs r LEFT JOIN reports p ON r.id=p.id
+            SELECT r.data, p.data, r.id FROM runs r LEFT JOIN reports p ON r.id=p.id AND json_valid(p.data)
              WHERE r.id NOT IN invalid_runs AND
-                   (?=0 OR (p.id IS NOT NULL AND json_valid(p.data) AND (
+                   (?=0 OR (p.id IS NOT NULL AND (
                        json_extract(p.data,'$.test')=? AND
                        (? OR (json_extract(p.data,'$.disposition')='open')=?))))
                AND (instr(lower(r.data), lower(?)) OR instr(lower(p.data), lower(?)))
@@ -81,7 +104,8 @@ class Reports:
         """, (reports_only, filter_name == "Tests", filter_name == "Tests", filter_name == "Tasks",
               query, query, reports_only, offset)).fetchall()
         return dict(runs=[scrub(json.loads(row[0])) for row in rows[:40]],
-                    reports=[scrub(json.loads(row[1])) for row in rows[:40] if row[1]],
+                    reports=[report for _, raw, key in rows[:40]
+                             if raw is not None and (report := self._decode_report(key, raw))],
                     more=len(rows) > 40)
 
     def summary_rows(self, p):
@@ -98,9 +122,9 @@ class Reports:
             midnight = dt.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
             clauses.append("json_extract(data,'$.finished')>=?")
             values.append(midnight.timestamp())
-        rows = self.db.execute("SELECT data FROM reports WHERE " + " AND ".join(clauses) +
+        rows = self.db.execute("SELECT id, data FROM reports WHERE " + " AND ".join(clauses) +
                                " ORDER BY rowid DESC LIMIT ?", (*values, max(0, min(301, p.get("limit", 301)))))
-        return [scrub(json.loads(row[0])) for row in rows]
+        return [report for key, raw in rows if (report := self._decode_report(key, raw))]
 
     def summary(self, p):
         rows = self.summary_rows(p)
@@ -160,16 +184,16 @@ class Reports:
             temp.write_bytes(view["diff"].encode("utf-8"))
             temp.replace(path)
             report.update(files=view["files"], stat=view["stat"])
+        # Validate the other reports before applying a winner to the checkout.
+        siblings = [self.get_report(other["id"]) for other in self.siblings(run)] if kind == "keep" else []
         result = review.apply(self.root, run, token, "merge" if kind == "keep" else kind)
         if report["disposition"] != "merged":
             report["disposition"] = choices[kind]
         self.set_report(report)
-        if kind == "keep":
-            for other in self.siblings(run):
-                sibling = self.get_report(other["id"])
-                if sibling["disposition"] in ("open", "pushed"):
-                    sibling["disposition"] = "archived"
-                    self.set_report(sibling)
+        for sibling in siblings:
+            if sibling["disposition"] in ("open", "pushed"):
+                sibling["disposition"] = "archived"
+                self.set_report(sibling)
         self._project_cache.pop(run["project"], None)
         self.emit("changed", {})
         return result

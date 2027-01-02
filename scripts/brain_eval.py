@@ -120,11 +120,12 @@ if __name__ == "__main__":
             parser.error("Provider evaluation requires explicit approval of potential charges")
         from engine import agents
         from engine.brain import subscription
+        from engine.models import Cancellation
         label = args.provider
         agent = agents.entry(agents.BUILTINS[label]) | dict(path=agents.locate(label), connected=True)
         if not agent["path"]:
             parser.error("Install and authenticate the selected CLI first")
-        results = score(lambda prompt: subscription(agent, prompt), cases)
+        results = score(lambda prompt: subscription(agent, prompt, Cancellation()), cases)
     else:
         label = "Stub"
         replies = {instruction(t, CONTEXT): canned(t, k, ids) for t, k, ids in examples(cases)}

@@ -59,11 +59,14 @@ def cached(path, asset):
     return hit[2] if hit and hit[:2] == (identity, asset["sha256"]) else None
 
 
-def verified(path, asset, check=lambda: None):
-    hit = cached(path, asset)
-    if hit is not None:
-        return hit
+def verified(path, asset, check=lambda: None, *, fresh=False):
+    if not fresh:
+        hit = cached(path, asset)
+        if hit is not None:
+            return hit
     initial = stamp(path)
+    if not initial or initial[2] != asset["size"]:
+        return False
     digest = hashlib.sha256()
     with path.open("rb") as source:
         while block := source.read(MIB):
@@ -166,16 +169,15 @@ def fetch(folder: Path, asset, progress, check):
         if file.is_symlink() or (file.exists() and (not file.is_file() or file.stat().st_nlink != 1)):
             raise ValueError("Use regular files in the brain directory")
     check()
-    if verified(path, asset, check):
+    # An explicit repair must read the installed bytes even on a cache hit.
+    # Leave the installed file in place until its replacement passes verification.
+    if verified(path, asset, check, fresh=True):
         return
     size = asset["size"]
     start = length(partial)
     if start > size:
         partial.unlink()
         start = 0
-    # Only an existing prefix can be rolled back to after a failed resume.
-    # Allow a later retry, never promote any partial without a valid whole-file hash.
-    previous = 0
     if start < size:
         if shutil.disk_usage(folder).free < size - start + 128 * MIB:
             raise ValueError("Free disk space for this download and 128 MiB of runtime files")
@@ -191,7 +193,6 @@ def fetch(folder: Path, asset, progress, check):
                 raise ValueError("Invalid resume range. Retry the download")
             if headers.get("Content-Length") not in (None, str(size - start)):
                 raise ValueError("Unexpected download size. Retry the download")
-            previous = start
             with partial.open("ab" if start else "wb") as output:
                 for block in chunks:
                     check()
@@ -206,13 +207,14 @@ def fetch(folder: Path, asset, progress, check):
     if length(partial) != size:
         raise Interrupted("Download interrupted. Retry to resume")
     if not verified(partial, asset, check):
-        if previous:
-            with partial.open("rb+") as handle:
-                handle.truncate(previous)
-            raise ValueError("SHA256 mismatch after resume. Original partial retained. "
-                             "Resume or cancel to start over. Nothing installed.")
-        partial.unlink(missing_ok=True)
-        raise ValueError("SHA256 mismatch. Nothing installed. Retry the download")
+        # A whole-file mismatch cannot tell us which ranges are corrupt.
+        # Keep the suspect bytes outside the resumable path, including on restart.
+        from uuid import uuid4
+        quarantine = partial.with_name(f"{partial.name}.{uuid4().hex}.quarantine")
+        partial.rename(quarantine)
+        _digests.pop(partial, None)
+        raise ValueError(f"SHA256 mismatch. Quarantined {quarantine.name} in the model folder. "
+                         "Nothing installed. Retry to start a fresh download.")
     check()
     before = stamp(partial)
     partial.replace(path)

@@ -78,6 +78,8 @@ def test_mismatched_hash_never_installs(origin):
     with pytest.raises(ValueError, match="SHA256"):
         assets.fetch(path.parent, dict(asset, sha256="0"*64), print, lambda: None)
     assert not path.exists() and not partial.exists()
+    bad, = path.parent.glob("model.gguf.part.*.quarantine")
+    assert bad.read_bytes() == DATA
 
 
 def test_download_manager_progress_pause_and_delete(origin, monkeypatch):
@@ -217,12 +219,55 @@ def test_digest_recheck_when_same_size_content_changes(origin, monkeypatch):
     assert not assets.verified(path, asset) and assets.cached(path, asset) is False
 
 
-def test_corrupt_resumed_transfer_rolls_back_prefix(origin):
-    asset, path, part, _ = origin
-    part.write_bytes(DATA[:4])
-    with pytest.raises(ValueError, match="Original partial retained"):
-        assets.fetch(path.parent, dict(asset, sha256="f" * 64), lambda _: None, lambda: None)
-    assert part.read_bytes() == DATA[:4] and not path.exists()
+@pytest.mark.parametrize("prefix", [0, 4, len(DATA)])
+def test_quarantined_partial_is_never_resumed(tmp_path, monkeypatch, prefix):
+    asset = dict(size=len(DATA), sha256=hashlib.sha256(DATA).hexdigest(), file="model.gguf", url="fixture")
+    path, part = tmp_path / asset["file"], tmp_path / "model.gguf.part"
+    corrupt = b"!" + DATA[1:]
+    path.write_bytes(b"previous model")
+    part.write_bytes(corrupt[:prefix])
+    offsets = []
+
+    def stream(_, start, check):
+        offsets.append(start)
+        if start:
+            yield 206, {"Content-Range": f"bytes {start}-{len(DATA)-1}/{len(DATA)}"}
+        else:
+            yield 200, {}
+        yield (DATA if prefix == len(DATA) or len(offsets) > 1 else corrupt)[start:]
+
+    monkeypatch.setattr(assets, "_stream", stream)
+    with pytest.raises(ValueError, match="SHA256 mismatch. Quarantined"):
+        assets.fetch(tmp_path, asset, lambda _: None, lambda: None)
+    bad, = tmp_path.glob("model.gguf.part.*.quarantine")
+    assert bad.read_bytes() == corrupt and not part.exists()
+    assert path.read_bytes() == b"previous model"
+    assets.fetch(tmp_path, asset, lambda _: None, lambda: None)
+    assert offsets == ([0] if prefix == len(DATA) else [prefix, 0])
+    assert path.read_bytes() == DATA and bad.read_bytes() == corrupt
+
+
+def test_explicit_repair_rehashes_installed_model_before_replacement(tmp_path, monkeypatch):
+    asset = dict(size=len(DATA), sha256=hashlib.sha256(DATA).hexdigest(), file="model.gguf", url="fixture")
+    path = tmp_path / asset["file"]
+    path.write_bytes(DATA)
+    assert assets.verified(path, asset)
+    offsets = []
+
+    def stream(_, start, check):
+        offsets.append(start)
+        yield 200, {}
+        yield DATA
+
+    monkeypatch.setattr(assets, "_stream", stream)
+    assets.fetch(tmp_path, asset, lambda _: None, lambda: None)
+    assert not offsets
+    path.write_bytes(b"!" + DATA[1:])
+    # Simulate cached success for the same file identity and timestamps.
+    monkeypatch.setitem(assets._digests, path, (assets.stamp(path), asset["sha256"], True))
+    assert assets.cached(path, asset)
+    assets.fetch(tmp_path, asset, lambda _: None, lambda: None)
+    assert offsets == [0] and path.read_bytes() == DATA
 
 
 def test_pause_interrupts_blocked_network_read(monkeypatch, origin):

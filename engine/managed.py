@@ -210,7 +210,9 @@ def perform(root, action):
             return dict(message="Uninstalled managed Codex. Account settings were preserved." + note)
     check_managed(path, "codex")
     if action in ("update", "repair"):
-        return dict(message=f"Codex {VERSION} installed. Verify to enable editing." + note)
+        message = (f"Reinstalled pinned Codex {VERSION}." if action == "update"
+                   else f"Codex {VERSION} installed.")
+        return dict(message=message + " Verify to enable editing." + note)
     if not signed_in(path):
         # Never run a metered API request or replace existing API authentication.
         code, status = agents._check(str(path), ["login", "status"])

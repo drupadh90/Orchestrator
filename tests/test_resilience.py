@@ -191,11 +191,13 @@ def test_approval_detection_distinguishes_current_request_from_documentation():
     assert not criteria.blocked("No approval needed. All tests passed.")
 
 
-@pytest.mark.parametrize("state", ["corrupt", "missing", "absent-target"])
+@pytest.mark.parametrize("state", ["corrupt", "missing", "legacy", "absent-target"])
 def test_inaccessible_pointer_warns_in_bootstrap(svc, state):
     pointer = svc.home / "location.json"
-    if state == "missing":
-        (svc.home / ".location-set").touch()
+    if state in ("missing", "legacy"):
+        pointer.unlink(missing_ok=True)
+        if state == "missing":
+            (svc.home / ".location-set").touch()
     else:
         pointer.write_text("{" if state == "corrupt" else json.dumps({"path": str(svc.home / "missing")}))
     other = Service(svc.home, lambda *_: None)
@@ -561,3 +563,30 @@ def test_submission_receipt_advises_checking_provider_before_retry(svc):
     summary = svc.call("reports.summary", {})
     assert "submitted" in summary and "check the provider" in summary.lower()
     assert "retry" not in summary.lower()
+
+
+@pytest.mark.parametrize("raw", ["{", "null", "[]", '{"test":false,"disposition":"open"}'])
+def test_corrupt_report_preserves_good_reports_and_run_history(svc, raw):
+    good, bad = [svc.create_run("codex", task=name, project="example") for name in ("good", "bad")]
+    for run in (good, bad):
+        svc.finish(run, {"code": 0})
+    svc.db.execute("UPDATE reports SET data=?, issued='stale' WHERE id=?", (raw, bad["id"]))
+    boot = svc.call("bootstrap", {})
+    assert [r["id"] for r in boot["reports"]] == [good["id"]]
+    assert "Unreadable reports" in boot["warning"]
+    assert {r["id"] for r in svc.history({})["runs"]} == {good["id"], bad["id"]}
+    for only in (False, True):
+        assert [r["id"] for r in svc.history({}, reports_only=only)["reports"]] == [good["id"]]
+    assert [r["id"] for r in svc.summary_rows({})] == [good["id"]]
+    with pytest.raises(ValueError, match="unreadable"):
+        svc.diff(bad["id"])
+    row = svc.db.execute("SELECT data, issued FROM reports WHERE id=?", (bad["id"],)).fetchone()
+    assert tuple(row) == (raw, "")
+
+
+def test_codex_update_identifies_pinned_reinstall(tmp_path, monkeypatch):
+    monkeypatch.setattr(managed, "plan", lambda *args: None)
+    monkeypatch.setattr(managed, "_replace", lambda *args: "")
+    monkeypatch.setattr(managed, "check_managed", lambda *args: None)
+    message = managed.perform(tmp_path, "update")["message"]
+    assert f"Reinstalled pinned Codex {managed.VERSION}" in message

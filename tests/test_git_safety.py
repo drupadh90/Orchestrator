@@ -77,3 +77,55 @@ def test_no_process_injection_environment(repo, monkeypatch):
         git(repo, "config", "--get", "orchestrator.inject")
     with pytest.raises(projects.GitError, match="environment"):
         git(repo, "status", extra_env={"ORCHESTRATOR_MCP_TOKEN": "private"})
+
+
+def test_push_overrides_repository_auth_commands(repo, tmp_path, monkeypatch):
+    remote = tmp_path / "target.git"
+    git(tmp_path, "init", "--bare", "-q", str(remote))
+    git(repo, "remote", "add", "origin", str(remote))
+    marker = tmp_path / "unexpected"
+    command = f"echo unexpected >> '{marker.as_posix()}'"
+    git(repo, "config", "credential.helper", "!" + command)
+    git(repo, "config", "credential.https://test.invalid.helper", "!" + command)
+    git(repo, "config", "core.askPass", command)
+    git(repo, "config", "core.sshCommand", command)
+
+    execute = projects._execute
+    observed = []
+
+    def isolated(args, path, env, out, err, timeout):
+        # Do not consult the machine's real Git or credential settings.
+        env = dict(env, GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=str(tmp_path / "empty"))
+        if "push" in args:
+            prefix = args[:args.index("push")]
+            observed.append(prefix)
+            for key, expected in (("core.sshCommand", "ssh"), ("core.askPass", "")):
+                actual = subprocess.check_output([*prefix, "config", "--get", key], cwd=path, env=env)
+                assert actual.decode().strip() == expected
+            # Git's fill command only dispatches helpers. No remote is contacted.
+            check = subprocess.run([*prefix, "credential", "fill"], cwd=path, env=env,
+                                   input=b"protocol=https\nhost=test.invalid\n\n",
+                                   capture_output=True, timeout=10)
+            assert check.returncode and b"terminal prompts disabled" in check.stderr
+        return execute(args, path, env, out, err, timeout)
+
+    monkeypatch.setattr(projects, "_execute", isolated)
+    git(repo, "push", "origin", "HEAD:refs/heads/review")
+    assert len(observed) == 1 and "credential.helper=" in observed[0]
+    assert git(remote, "rev-parse", "review") == git(repo, "rev-parse", "HEAD")
+    assert git(repo, "config", "--get", "core.sshCommand") == command
+    assert not marker.exists()
+
+
+def test_push_only_retains_trusted_manager_and_disables_alias(repo, tmp_path):
+    config = tmp_path / "global-config"
+    config.write_text("[credential]\n\thelper = manager\n")
+    env = projects.cli_environment() | {"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": str(config)}
+    command = [projects.executable("git.exe" if sys.platform == "win32" else "git")]
+    git(repo, "config", "alias.credential-manager", "!echo unexpected")
+    options = projects._push_options(command, repo, env, 10)
+    assert options.index("credential.helper=") < options.index("credential.helper=manager")
+    assert "alias.credential-manager=" in options
+    git(repo, "config", "credential.helper", "manager-core")
+    options = projects._push_options(command, repo, env, 10)
+    assert [x for x in options if x.startswith("credential.helper=")] == ["credential.helper="]

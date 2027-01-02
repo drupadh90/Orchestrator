@@ -112,6 +112,45 @@ def test_third_turn_corrects_same_worktree_and_preserves_logs(goal):
     assert len(goal.svc.inbox()) == 1
 
 
+def start_with_fallback(goal, **settings):
+    svc = goal.svc
+    svc.put("settings", svc.get("settings", {}) | settings)
+    request = dict(project=svc.settings()["project"], prompt="Goal: @codex " + TASK)
+    plan = svc.chat(request)
+    assert plan["kind"] == "plan" and "After two failures, @claude" in plan["text"]
+    run, = svc.chat(dict(request, planToken=plan["token"]))["runs"]
+    goal.ids = [run["id"]]
+    return run
+
+
+def test_repeated_failure_retries_with_approved_worker(goal):
+    first = start_with_fallback(goal)
+    assert first["agent"] == "codex"
+    assert goal.turn("wrong")["agent"] == "codex"
+    retry = goal.turn("wrong")
+    assert retry["status"] == "running" and retry["agent"] == "claude"
+    assert retry["cwd"] == first["cwd"] and retry["branch"] == first["branch"]
+    assert goal.spec()["argv"][-4:-1] == ["--effort", "high", "-p"]
+    assert "FAIL " + EXACT not in goal.spec()["argv"][-1]
+    run = goal.turn("Hello Orchestrator")
+    assert run["status"] == "succeeded" and run["goal"]["paidRuns"] == 3
+    assert [entry["agent"] for entry in run["goal"]["history"]] == ["codex", "codex", "claude"]
+    assert goal.svc.get_report(run["id"])["agent"] == "claude"
+    assert goal.svc.diff(run["id"])["canMerge"]
+
+
+@pytest.mark.parametrize("disconnect", [False, True])
+def test_fallback_respects_budget_and_connection(goal, disconnect):
+    start_with_fallback(goal, maxPaidRuns=3 if disconnect else 2)
+    goal.turn("wrong")
+    if disconnect:
+        goal.svc.put("connected", {"codex": True})
+    run = goal.turn("wrong")
+    assert run["status"] == "failed" and run["agent"] == "codex"
+    assert ("disconnected" if disconnect else "Paid run budget") in run["error"]
+    assert run["goal"]["iteration"] == 2
+
+
 def test_same_failure_after_escalation(goal):
     goal.start()
     goal.turn("wrong")

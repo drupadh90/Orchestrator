@@ -91,7 +91,8 @@ function Picker({ brain, draft, edit, agents, manager, disabled }: Props & {mana
         const selectionReason = locked || (unavailable ? 'Connect a supported subscription CLI or API model in Agents' : '')
         const missingSpace = tier && tier.needed && brain.free !== undefined && brain.free < tier.needed
         const unavailableDownload = reason || (missingSpace ? 'Free disk space before starting this download' : '')
-        const action = tier?.partial ? 'Resume' : tier?.present ? 'Repair' : 'Download'
+        const action = tier?.partial && !tier.installed ? 'Resume' : tier?.installed || tier?.present ? 'Repair' : 'Download'
+        const hint = tier?.installed ? 'Verify the installed model and download a replacement if damaged' : action + ' ' + names[id]
         return <div key={id} class="setting flex-wrap gap-2">
           <label class="flex items-center gap-3 flex-1" title={selectionReason || names[id]}>
             <input type="radio" name="tier" aria-label={names[id]} checked={current === id} disabled={!!selectionReason} title={selectionReason || names[id]}
@@ -105,9 +106,9 @@ function Picker({ brain, draft, edit, agents, manager, disabled }: Props & {mana
             </div>
           </label>
           {tier && <div class="flex gap-2">
-            {!tier.installed && <button type="button" class="button small" aria-label={action + ' ' + names[id]}
-              disabled={!!unavailableDownload} title={unavailableDownload || action + ' ' + names[id]}
-              onClick={() => manage('download', id)}>{active && dl.tier === id ? percent(dl) + '%' : action}</button>}
+            <button type="button" class="button small" aria-label={action + ' ' + names[id]}
+              disabled={!!unavailableDownload} title={unavailableDownload || hint}
+              onClick={() => manage('download', id)}>{active && dl.tier === id ? percent(dl) + '%' : action}</button>
             {(tier.present || tier.installed || !!tier.partial) && <button type="button" class="button small"
               disabled={!!reason} title={reason || 'Delete ' + names[id]} aria-label={'Delete ' + names[id]}
               onClick={() => manage('delete', id)}>Delete</button>}
@@ -132,8 +133,8 @@ function Picker({ brain, draft, edit, agents, manager, disabled }: Props & {mana
       <progress class="w-full" value={percent(dl)} max={100} aria-label="Download progress"/>
       <p class="muted">{size(dl.received)} of {size(dl.total)}{dl.detail ? ' · ' + dl.detail : ''}</p>
       {dl.phase !== 'complete' && <div class="flex gap-2 mt-2">
-        {dl.done ? <button class="button small" type="button" disabled={!!reason} title={reason || 'Retry from the last partial file'}
-          onClick={() => manage(dl.tier === 'runtime' ? 'runtime' : 'download', dl.tier)}>Resume</button>
+        {dl.done ? <button class="button small" type="button" disabled={!!reason} title={reason || 'Retry the transfer using any resumable partial file'}
+          onClick={() => manage(dl.tier === 'runtime' ? 'runtime' : 'download', dl.tier)}>{dl.phase === 'failed' ? 'Retry' : 'Resume'}</button>
           : <button class="button small" type="button" disabled={!!locked} title={locked || 'Keep the partial download'}
             onClick={() => manage('pause')}>Pause</button>}
         <button class="button small" type="button" disabled={!!locked} title={locked || 'Delete the partial transfer'}

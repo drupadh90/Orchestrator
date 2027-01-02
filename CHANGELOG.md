@@ -2,7 +2,7 @@
 
 This project follows semantic versioning. Changes are grouped by release.
 
-## 0.4.0 · Unreleased
+## 0.4.0
 
 This version incorporates the unpublished 0.3.0 work.
 

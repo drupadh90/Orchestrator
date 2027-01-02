@@ -174,7 +174,15 @@ class Brain:
                     action = None
                 if self.settings()["brainTier"] != tier:
                     action = None
-                future.set_result(apply(action))
+                result = apply(action)
+                if error and isinstance(result, dict) and result.get("kind") == "pick":
+                    from engine.localbrain import _safe_error
+                    reason = _safe_error(error)
+                    recovery = ("Open Brain settings to download or repair the model."
+                                if tier in LOCAL else "Check your planner connection in Agents.")
+                    result = dict(result, error=reason,
+                                  text=f"Planning failed. {reason} {recovery} You can also choose a worker below.")
+                future.set_result(result)
             except Exception as exc:
                 future.set_exception(exc)
 
@@ -207,17 +215,21 @@ class Brain:
             future.cli_cancel = Cancellation()
 
         def generate():
+            error = ""
             try:
                 output = (subscription(chosen, prompt, future.cli_cancel) if chosen else
                           self.local.generate(tier, prompt, 70, stream_reply(
                               lambda event, body: None if future.done() else self.emit(event, dict(body, session=session))),
                                               idle=config["brainIdle"]))
-            except Exception:
+            except Exception as exc:
                 output = ""
+                # LocalBrain records the server's exit code and redacted stderr
+                # before raising. Keep that detail in this turn's fallback.
+                error = (self.local.error if not chosen else "") or exc
             if self.post:
-                self.post(lambda: resolve(output))
+                self.post(lambda: resolve(output, error))
             else:
-                resolve(output)
+                resolve(output, error)
         if self.post:
             try:
                 threading.Thread(target=generate, daemon=True, name="planner").start()

@@ -164,9 +164,9 @@ class Service(Brain, Goals, Discovery, Runs, Chat, Reports, Models, Config):
             today = self.db.execute("""SELECT count(*) FROM runs WHERE id NOT IN invalid_runs
                 AND json_extract(data,'$.test')=0 AND date(json_extract(data,'$.started'),'unixepoch','localtime')
                 =date('now','localtime')""").fetchone()[0]
-            return dict(today=today, warning=self.warning, settings=self.settings(), agents=scrub(self.catalog()), brain=self.local.status(),
+            return dict(today=today, settings=self.settings(), agents=scrub(self.catalog()), brain=self.local.status(),
                         projects=self.projects(params.get("rescan")), messages=self.messages(),
-                        runs=scrub(self.list_runs()), reports=self.inbox())
+                        runs=scrub(self.list_runs()), reports=self.inbox(), warning=self.warning)
         if method in ("agent.plan", "agent.install"):
             return self.installation(method, params)
         if method == "goal.control":

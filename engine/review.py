@@ -33,7 +33,8 @@ def _identity(path: Path):
 
 def _verify(root: Path, run: dict, moved: Path | None = None):
     project, cwd = Path(run["project"]), Path(run["cwd"])
-    branch = f"orchestrator/{run['agent']}/{run['taskId']}"
+    owner = (run.get("goal") or {}).get("branchAgent", run["agent"])
+    branch = f"orchestrator/{owner}/{run['taskId']}"
     if (run.get("test") or run.get("inPlace") or run.get("status") in ("running", "queued")
             or not re.fullmatch(r"[a-zA-Z0-9_-]+", run["id"])
             or not re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", run["base"])

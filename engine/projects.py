@@ -86,6 +86,26 @@ def _filters(command, path, env, timeout):
     return overrides
 
 
+def _push_options(command, path, env, timeout):
+    # The empty helper resets the entire list, including URL-specific helpers.
+    # Never let the repository replace SSH or launch a prompt program.
+    options = ["-c", "credential.helper=", "-c", "core.askPass=", "-c", "core.sshCommand=ssh"]
+    # Preserve the standard Git Credential Manager on trusted installations.
+    # Only ask Git about the two fixed names or an explicit reset. A worktree
+    # cannot authorize a helper or supply a fallback alias for a missing one.
+    with tempfile.TemporaryFile() as out:
+        code = _execute([*command, "config", "--null", "--show-scope", "--get",
+                         "credential.helper", r"^(manager|manager-core|)$"],
+                        path, env, out, subprocess.DEVNULL, timeout)
+        if not code:
+            out.seek(0)
+            match = re.fullmatch(rb"(?:system|global)\0(manager|manager-core)\0", out.read(64))
+            if match:
+                name = match[1].decode("ascii")
+                options.extend(("-c", f"alias.credential-{name}=", "-c", f"credential.helper={name}"))
+    return options
+
+
 def git(path: Path, *args: str, limit=65536, timeout=30, exact=False, extra_env=None) -> str:
     program = executable("git.exe" if os.name == "nt" else "git")
     if not program:
@@ -100,6 +120,8 @@ def git(path: Path, *args: str, limit=65536, timeout=30, exact=False, extra_env=
     command = [program, *_OPTIONS]
     if args and args[0] not in _METADATA:
         command.extend(_filters(command, path, env, min(timeout, 10)))
+    if args and args[0] == "push":
+        command.extend(_push_options(command, path, env, min(timeout, 10)))
     # Keep a large repository's complete status listing out of worker memory.
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         code = _execute([*command, *args], path, env, out, err, timeout)

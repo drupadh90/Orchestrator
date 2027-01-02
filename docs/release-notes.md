@@ -1,5 +1,3 @@
-<!-- Draft for 0.4.0. Publish only after desktop acceptance. -->
-
 Orchestrator is a local Windows desktop app for running coding agents in isolated Git worktrees. Review reports and diffs side by side, then choose which changes to keep.
 
 ## Changes in 0.4.0
@@ -10,6 +8,17 @@ Orchestrator is a local Windows desktop app for running coding agents in isolate
 - Pause or resume verified local brain downloads, inspect runtime failures and repair the Windows runtime. Local models remain optional.
 - Review goal retries and delivery receipts, cancel pending chat and browse older reports. Stop and disconnect now require confirmation.
 - Check GitHub for updates from Settings. The app never silently installs a release.
+
+## Fixes in this release
+
+- A goal can switch to a second worker after two failures if you approved that worker in the plan. Both workers share the checkout, iteration limit and budget.
+- Chat shows a redacted diagnostic when planning fails. Provider evaluations now supply a cancellation token for each request.
+- Repair rechecks an installed model. A partial download that fails its checksum moves to quarantine so the next attempt starts fresh.
+- A missing workspace pointer triggers a warning for older workspaces. Damaged reports no longer prevent you from reading other runs.
+- Push ignores repository-supplied Git credential helpers and SSH commands. Codex now labels its pinned reinstall explicitly.
+- Grok Bot and ChatGPT Dots show when only fixtures have been tested. A Dots subscription check leaves replies unverified.
+
+**Not tested in this release** — managed Codex login and a live edit, live Grok Bot and ChatGPT Dots replies, physical microphone capture, audible text-to-speech, tray behavior and a model download on the owner's laptop.
 
 ## Planning and verification
 

@@ -87,8 +87,17 @@ def data_root(home: Path, warn=None) -> Path:
             if target != home and not (target / "workspace.sqlite3").is_file():
                 raise ValueError("Selected workspace database is missing")
             return target
-        if (home / ".location-set").exists():
-            raise ValueError("Workspace pointer is missing")
+        if (home / ".location-set").exists() or (home / "workspace.sqlite3").exists():
+            # Older workspaces predate the marker. Do not assume an existing
+            # database is the user's last selection when the pointer is gone.
+            if warn:
+                warn("Workspace pointer is missing. Showing the default folder. Confirm the workspace in Settings.")
+            return home
+        # Record the default on first launch so subsequent starts can distinguish
+        # a deliberate default from a lost legacy pointer. Never replace a choice.
+        if home.is_dir():
+            with pointer.open("x", encoding="utf-8") as stream:
+                json.dump({"path": str(home)}, stream)
     except (KeyError, TypeError, ValueError, OSError, RecursionError):
         if warn:
             warn("Saved workspace unavailable or invalid. Showing the default folder. Reconnect the drive or choose a workspace in Settings.")

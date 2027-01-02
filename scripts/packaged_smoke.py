@@ -134,6 +134,8 @@ def exercise(page, root, captures):
     for bot in ("Grok Bot", "Claude Duet", "ChatGPT Dots", "Muse"):
         card = board.locator(".bot-grid article").filter(has=page.get_by_role("heading", name=bot, exact=True))
         expect(card).to_have_count(1)
+        if bot in ("Grok Bot", "ChatGPT Dots"):
+            expect(card.locator(".status")).to_have_text("Fixture-tested · live test pending")
         connect_button = card.get_by_role("button", name="Connect", exact=True)
         if connect_button.count():
             click(connect_button, bot)

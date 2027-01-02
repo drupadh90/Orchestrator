@@ -114,7 +114,7 @@ class Runs:
 
     def store(self, run):
         self.db.execute("INSERT INTO runs VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET "
-                        "status=excluded.status,data=excluded.data",
+                        "agent=excluded.agent,status=excluded.status,data=excluded.data",
                         (run["id"], run["taskId"], run["agent"], run["status"], json.dumps(run, ensure_ascii=False)))
 
     def run(self, key):

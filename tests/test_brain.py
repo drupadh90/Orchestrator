@@ -117,7 +117,13 @@ def test_local_fallback_no_provider_or_unapproved_action(tmp_path, repo, monkeyp
     svc.put("connected", {"codex": True})
     svc.save({"brainTier": "low", "brainSetup": True})
     monkeypatch.setattr(svc.local, "generate", lambda *a, **k: (_ for _ in ()).throw(TimeoutError()))
-    assert svc.chat({"project": path, "prompt": "Can you handle this?"}).result()["kind"] == "pick"
+    svc.local.error = "Model exited with code 42."
+    reply = svc.chat({"project": path, "prompt": "Can you handle this?"}).result()
+    assert reply["kind"] == "pick" and reply["error"] == svc.local.error
+    assert svc.local.error in reply["text"] and "repair" in reply["text"]
+    svc.local.error = "prompt: private message"
+    reply = svc.chat({"project": path, "prompt": "Try again"}).result()
+    assert "private message" not in str(reply) and "omitted" in reply["text"]
     assert not svc.list_runs()
     plan = svc.chat({"project": path, "prompt": "Goal: create hello.txt with exactly 'Hello'"})
     assert plan["kind"] == "plan" and "exact: hello.txt = Hello" in plan["text"]
@@ -178,3 +184,22 @@ def test_absent_provider_falls_back_to_local_routing_and_reports(tmp_path, repo)
     svc.put("settings", dict(svc.settings(), brainTier="provider", conductor="gone", brainSetup=True))
     assert svc.chat(dict(prompt="Can you help?", project=path))["kind"] == "pick"
     assert svc.summarize({"project": path}) == svc.summary({"project": path})
+
+
+def test_provider_evaluation_supplies_independent_cancellation(monkeypatch):
+    import runpy
+    import sys
+    from engine import brain
+
+    tokens = []
+
+    def scripted(agent, prompt, cancel):
+        assert isinstance(cancel, Cancellation)
+        tokens.append(cancel)
+        return '{"action":"reply","text":"fixture"}'
+
+    monkeypatch.setattr(agents, "locate", lambda _: sys.executable)
+    monkeypatch.setattr(brain, "subscription", scripted)
+    monkeypatch.setattr(sys, "argv", ["brain_eval.py", "--provider", "codex", "--approve-provider-requests"])
+    runpy.run_path(str(Path(__file__).parents[1] / "scripts" / "brain_eval.py"), run_name="__main__")
+    assert len(tokens) > 1 and len({id(token) for token in tokens}) == len(tokens)
